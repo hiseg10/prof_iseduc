@@ -54,7 +54,8 @@ def _gravar(workspace_id: str, nome: str, dados: Any) -> Any:
 
 def _calendario_padrao_arquivo(ano: int) -> dict[str, Any] | None:
     """Calendário oficial SEDUC empacotado (ex.: Piauí 2026), se existir."""
-    base = Path(__file__).resolve().parents[1] / "config" / "calendarios"
+    from core import paths
+    base = paths.RESOURCES_DIR / "config" / "calendarios"
     arq = base / f"seduc_piaui_{ano}.json"
     if not arq.exists():
         return None
@@ -195,7 +196,8 @@ def _sincronizar_horarios_com_grade(workspace_id: str, horarios: list[dict[str, 
 
 def _ementas_padrao_arquivo() -> dict[str, Any]:
     """Ementas empacotadas (ex.: curso técnico integrado 2024), se existirem."""
-    arq = Path(__file__).resolve().parents[1] / "config" / "ementas" / "desenvolvimento_sistemas_2024.json"
+    from core import paths
+    arq = paths.RESOURCES_DIR / "config" / "ementas" / "desenvolvimento_sistemas_2024.json"
     if not arq.exists():
         return {}
     try:

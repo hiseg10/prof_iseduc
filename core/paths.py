@@ -3,9 +3,23 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+_SRC_ROOT = Path(__file__).resolve().parent.parent
+_FROZEN = bool(getattr(sys, "frozen", False))
+
+if _FROZEN:
+    # Recursos empacotados pelo PyInstaller (app/, config/) ficam em sys._MEIPASS.
+    APP_ROOT = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    # Dados graváveis do professor ficam persistentes fora da pasta temporária.
+    _base = os.environ.get("PROF_ISEDUC_HOME") or os.environ.get("LOCALAPPDATA") or str(Path.home())
+    PROJECT_ROOT = Path(_base) / "prof_iseduc"
+else:
+    APP_ROOT = _SRC_ROOT
+    PROJECT_ROOT = _SRC_ROOT
+
+RESOURCES_DIR = APP_ROOT
 DATA_DIR = PROJECT_ROOT / "data"
 ARTIFACTS_DIR = PROJECT_ROOT / "artifacts"
 WORKSPACES_DIR = PROJECT_ROOT / "workspaces"

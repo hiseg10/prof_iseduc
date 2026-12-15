@@ -51,13 +51,17 @@ def _iniciar_bootloader() -> None:
         "erro": None,
     }
     paths.STATUS_FILE.write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
-    cmd = [
-        sys.executable, "-m", "jobs.portal_bootstrap",
-        "--run-id", run_id,
-        "--status-file", str(paths.STATUS_FILE),
-        "--log-file", str(log_file),
-    ]
-    kwargs = {"cwd": str(PROJECT_ROOT)}
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable, "--run-module", "jobs.portal_bootstrap",
+               "--run-id", run_id,
+               "--status-file", str(paths.STATUS_FILE),
+               "--log-file", str(log_file)]
+    else:
+        cmd = [sys.executable, "-m", "jobs.portal_bootstrap",
+               "--run-id", run_id,
+               "--status-file", str(paths.STATUS_FILE),
+               "--log-file", str(log_file)]
+    kwargs = {"cwd": str(paths.PROJECT_ROOT)}
     if sys.platform == "win32":
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     subprocess.Popen(cmd, **kwargs)

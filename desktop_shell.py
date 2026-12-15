@@ -17,8 +17,40 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-LOGS = ROOT / "artifacts" / "logs"
+if __name__ == "__main__" and getattr(sys, "frozen", False):
+    _BASE = Path(__file__).resolve().parent
+    if str(_BASE) not in sys.path:
+        sys.path.insert(0, str(_BASE))
+
+from core import paths
+
+ROOT = paths.RESOURCES_DIR
+LOGS = paths.LOGS_DIR
+
+
+def _cmd_worker(modulo: str, argumentos: list[str] | None = None) -> list[str]:
+    """Comando para rodar jobs em subprocesso (dev usa -m; frozen usa o próprio exe)."""
+    args = list(argumentos or [])
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--run-module", modulo, *args]
+    return [sys.executable, "-m", modulo, *args]
+
+
+def _rodar_modulo(modulo: str, argumentos: list[str]) -> int:
+    import importlib
+    mod = importlib.import_module(modulo)
+    return int(mod.main(argumentos) or 0)
+
+
+def _rodar_streamlit_embutido(argumentos: list[str]) -> int:
+    from streamlit.web import cli as stcli
+    main_py = str(Path(ROOT) / "app" / "main.py")
+    sys.argv = ["streamlit", "run", main_py, *argumentos]
+    try:
+        stcli.main()
+    except SystemExit as exc:
+        return int(exc.code or 0)
+    return 0
 
 
 def _porta_livre() -> int:
@@ -39,15 +71,19 @@ def _iniciar_streamlit(porta: int):
     LOGS.mkdir(parents=True, exist_ok=True)
     log_path = LOGS / "desktop_shell.log"
     log_fh = open(log_path, "a", encoding="utf-8")
-    cmd = [
-        sys.executable, "-m", "streamlit", "run", str(ROOT / "app" / "main.py"),
+    main_py = str(Path(ROOT) / "app" / "main.py")
+    comuns = [
         "--server.port", str(porta),
         "--server.address", "127.0.0.1",
         "--server.headless", "true",
         "--browser.gatherUsageStats", "false",
         "--server.fileWatcherType", "none",
     ]
-    kwargs = {"cwd": str(ROOT), "stdout": log_fh, "stderr": subprocess.STDOUT}
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable, "--streamlit-server", *comuns]
+    else:
+        cmd = [sys.executable, "-m", "streamlit", "run", main_py, *comuns]
+    kwargs = {"cwd": str(paths.PROJECT_ROOT), "stdout": log_fh, "stderr": subprocess.STDOUT}
     if os.name == "nt":
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     proc = subprocess.Popen(cmd, **kwargs)
@@ -82,6 +118,11 @@ def _encerrar(proc) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "--streamlit-server":
+        return _rodar_streamlit_embutido(argv[1:])
+    if len(argv) >= 2 and argv[0] == "--run-module":
+        return _rodar_modulo(argv[1], argv[2:])
     parser = argparse.ArgumentParser(description="Shell desktop do prof_iseduc")
     parser.add_argument("--check", action="store_true",
                         help="Só sobe o servidor, testa /_stcore/health e encerra")

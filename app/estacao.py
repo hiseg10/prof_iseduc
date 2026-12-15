@@ -50,17 +50,21 @@ def _iniciar_coleta(tipo: str, workspace_id: str, turma_codigo: str = "",
         "log_file": str(log_file), "resultado": None, "erro": None,
     }
     STATUS_COLETA.write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
-    cmd = [
-        sys.executable, "-m", "jobs.portal_coleta",
-        "--tipo", tipo, "--workspace-id", workspace_id,
-        "--run-id", run_id, "--status-file", str(STATUS_COLETA),
-        "--log-file", str(log_file),
-    ]
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable, "--run-module", "jobs.portal_coleta",
+               "--tipo", tipo, "--workspace-id", workspace_id,
+               "--run-id", run_id, "--status-file", str(STATUS_COLETA),
+               "--log-file", str(log_file)]
+    else:
+        cmd = [sys.executable, "-m", "jobs.portal_coleta",
+               "--tipo", tipo, "--workspace-id", workspace_id,
+               "--run-id", run_id, "--status-file", str(STATUS_COLETA),
+               "--log-file", str(log_file)]
     if tipo == "notas":
         trims = trimestres or [int(trimestre)]
         cmd += ["--turma-codigo", turma_codigo, "--disciplina", disciplina,
                 "--trimestres", ",".join(str(int(t)) for t in trims)]
-    kwargs = {"cwd": str(PROJECT_ROOT)}
+    kwargs = {"cwd": str(paths.PROJECT_ROOT)}
     if sys.platform == "win32":
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     subprocess.Popen(cmd, **kwargs)

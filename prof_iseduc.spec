@@ -15,6 +15,12 @@ datas = []
 binaries = []
 hiddenimports = []
 
+# Arquivos que o Streamlit executa/usa em tempo de execução e dados padrão dos PDFs
+for rel in ("app", "config"):
+    caminho = os.path.join(ROOT, rel)
+    if os.path.isdir(caminho):
+        datas.append((caminho, rel))
+
 for pkg in ("streamlit", "playwright", "webview", "keyring", "altair", "pandas",
             "pyarrow", "tornado", "fastapi", "uvicorn", "pydantic", "sqlalchemy",
             "pdfplumber", "httpx", "requests"):
@@ -33,7 +39,8 @@ for local_pkg in ("app", "core", "portal", "jobs", "persistence", "cli"):
         pass
 hiddenimports += [
     "app.main", "app.auth_ui", "app.bootloader", "app.cadastros",
-    "app.dashboard", "app.estacao", "desktop_shell",
+    "app.dashboard", "app.estacao", "app.configuracoes", "app.assistente",
+    "app.agenda", "desktop_shell",
 ]
 
 a = Analysis(
