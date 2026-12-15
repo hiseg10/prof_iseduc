@@ -97,6 +97,19 @@
 | TC-BOT-007 | Professor com 2 escolas | Cria 2 workspaces separados | e2e real | P0 |
 | TC-BOT-008 | Janela fechada/timeout no login | Status `erro`, log claro, UI não trava | integração | P1 |
 
+## 8.1 Pacote de Cadastros (prof_iseduc ↔ SysAva)
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-CAD-001 | Montar pacote de um workspace | Escola, professor, turmas, disciplinas e alunos no schema canônico | unit | P0 |
+| TC-CAD-002 | Validar pacotes inválidos | Lista de erros clara (escola/turma/RA duplicado) | unit | P0 |
+| TC-CAD-003 | Exportar/ler `.zip` com CSVs | `cadastros.json`, `manifest.json` e CSVs presentes; roundtrip | unit | P0 |
+| TC-CAD-004 | Fundir pacote em workspace | Turmas mescladas por código; disciplinas/alunos unidos | unit | P0 |
+| TC-CAD-005 | Importar no SysAva (dry-run) | Mostra novos/existentes sem gravar | unit/integração | P0 |
+| TC-CAD-006 | Reimportar no SysAva | Idempotente: 0 novos, todas matrículas existentes | integração | P0 |
+| TC-CAD-007 | Exportar cadastros atuais do SysAva | Gera `.zip` no mesmo schema | integração | P1 |
+| TC-CAD-008 | Admin: upload/prévia/aplicar | Fluxo funciona e exibe log | e2e/manual | P1 |
+
 ## 9. Regressão e exceções
 
 - Todo bug corrigido ganha um caso de regressão com ID próprio.

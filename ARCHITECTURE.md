@@ -124,6 +124,15 @@ class PortalISeduc(Protocol):
   URL do iframe, `turmas` com disciplinas e alunos, `disciplinas` únicas,
   timestamps e `origem`). Persistência SQLite por workspace virá na evolução.
 
+### 4.0.1 Importação/exportação de cadastros (prof_iseduc ↔ SysAva)
+
+- Pacote canônico versionado (`tipo=cadastros_prof_iseduc`, `schema_version=1`) com escola, professor, turmas, disciplinas e alunos (RA + nome), sem notas/credenciais.
+- `prof_iseduc/core/cadastros.py`: monta/valida, gera `.zip` (`cadastros.json`, `manifest.json`, CSVs), lê `.zip`/`.json` e funde pacote em workspace.
+- `prof_iseduc/app/cadastros.py`: sessão Streamlit de exportação/importação (porta 8521).
+- `SysAva/services/cadastros_prof_iseduc.py`: valida, faz dry-run/diff e importa usando as funções de `services.database` (escola → turmas → disciplinas → alunos/matrículas; professor opcional), de forma idempotente.
+- `SysAva/views/admin.py`: bloco **Importar / Exportar Cadastros (prof_iseduc)** com upload, prévia e exportação do estado atual.
+- `SysAva/scripts/importar_cadastros_prof_iseduc.py`: CLI com dry-run padrão e `--apply`.
+
 ### 4.1 Registrar aulas
 
 1. UI/CLI envia plano(s) para a fila.

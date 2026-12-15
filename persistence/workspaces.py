@@ -201,3 +201,34 @@ def remover_workspace(workspace_id: str) -> bool:
         return False
     shutil.rmtree(ws_dir)
     return True
+
+
+def aplicar_pacote_cadastros(pacote: dict[str, Any]) -> dict[str, Any]:
+    """Importa um pacote de cadastros (prof_iseduc/SysAva) para um workspace."""
+    from core import cadastros as cad
+
+    erros = cad.validar_pacote(pacote)
+    if erros:
+        raise ValueError("Pacote inválido: " + "; ".join(erros))
+    prof = pacote.get("professor") or {}
+    escola = pacote.get("escola") or {}
+    ws_id = gerar_workspace_id(
+        pacote.get("ano_letivo"), escola.get("inep"), escola.get("entidade_id"),
+        prof.get("ra"))
+    existente = carregar_workspace(ws_id)
+    if existente is None:
+        base = montar_workspace(
+            professor={"nome": prof.get("nome") or "", "ra": prof.get("ra") or "",
+                       "perfil": prof.get("perfil") or "Professor(a)"},
+            escola=escola,
+            ano_letivo=pacote.get("ano_letivo") or "",
+            portal=pacote.get("portal") or {},
+            turmas=[],
+            origem="importacao_pacote",
+        )
+    else:
+        base = existente
+    atualizado = cad.fundir_pacote_no_workspace(base, pacote)
+    if existente is None:
+        atualizado["origem"] = "importacao_pacote"
+    return salvar_workspace(atualizado)

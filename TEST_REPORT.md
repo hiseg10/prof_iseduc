@@ -28,3 +28,11 @@
 - **Resumo:** `tests/unit/test_workspaces.py` cobre id por escola/ano/professor, normalização de disciplinas/alunos e persistência JSON; o fluxo Playwright foi validado em execução real de coleta (login programático de validação): 1 escola, 2 turmas, 11 disciplinas e 18/20 alunos. Falta testar o botão do Streamlit com login manual e salvar screenshots em `tests/screenshots/IS-017/`.
 - **Evidências:** log de validação `%TEMP%/opencode/test_bootloader_real.out`, `workspaces/<id>/workspace.json` (não versionado), `artifacts/logs/bootloader_*.log`, `app/bootloader.py`.
 - **Observações:** `_esperar` foi ajustado para usar `page.wait_for_timeout` (o `time.sleep` bloqueava a atualização de frames do Playwright). O bootloader usa Chrome instalado (`channel="chrome"`) com fallback para Chromium; portal pode oscilar — prever retry/timeout no E2E.
+
+### 2026-12-15 — IS-018 (pacote de cadastros prof_iseduc ↔ SysAva)
+- **Escopo:** unit (dois projetos) + integração real dry-run/export no SysAva
+- **Comando:** `.\.venv\Scripts\python.exe -m pytest tests\unit -q`; `python scripts\importar_cadastros_prof_iseduc.py --file cadastros.zip`
+- **Resultado:** PASSOU (dry-run/unitários)
+- **Resumo:** prof_iseduc `7 passed`; SysAva `3 passed`; exportação real do SysAva gerou pacote com 3 turmas, 23 disciplinas e 67 alunos; dry-run de importação reconheceu todos como existentes (0 novos), confirmando idempotência.
+- **Evidências:** `tests/unit/test_cadastros.py`, `SysAva/tests/test_cadastros_prof_iseduc.py`, log CLI (saída local).
+- **Observações:** o teste de aplicação em banco zerado não foi executado para não alterar o Supabase de produção; fazer em projeto/ambiente de teste.

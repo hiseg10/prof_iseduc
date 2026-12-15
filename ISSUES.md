@@ -32,6 +32,7 @@ status.
 | IS-015 | CLI Typer para operações em lote | ⚪ | - |
 | IS-016 | QA: fixtures do portal, testes unitários/integração/E2E | ⚪ | - |
 | IS-017 | Bootloader inicial (Playwright/Streamlit) + workspaces por escola/ano/professor | 🟡 | 2026-12-15 |
+| IS-018 | Pacote de Cadastros: exportação no prof_iseduc + importação/exportação no SysAva (admin + CLI) | 🟢 | 2026-12-15 |
 
 ---
 
@@ -91,3 +92,28 @@ disciplinas e turmas com RA e nomes dos alunos, criando workspaces separados
 - [ ] Integração/E2E real via botão do Streamlit: login manual + coleta completa.
 - [ ] Exceção: janela fechada antes do login / timeout de login.
 - [ ] Regressão: dois workspaces de escolas diferentes coexistindo.
+
+---
+
+## IS-018 — Pacote de Cadastros prof_iseduc ↔ SysAva 🟢
+
+### Objetivo
+Permitir que o SysAva comece zerado e receba do prof_iseduc os cadastros extraídos do iSeduc (escola, turmas, disciplinas e alunos), com exportação/importação idempotente e dry-run.
+
+### Implementação
+- [x] `prof_iseduc/core/cadastros.py`: schema, validação, `.zip` com JSON+CSV, leitura e fusão em workspace
+- [x] `prof_iseduc/persistence/workspaces.py`: `aplicar_pacote_cadastros`
+- [x] `prof_iseduc/app/cadastros.py` + `run_cadastros.bat`: sessão Streamlit de importar/exportar
+- [x] ``SysAva/services/cadastros_prof_iseduc.py``: validar/ler, `planejar_importacao` (dry-run/diff) e `importar_pacote` (apply idempotente)
+- [x] `SysAva/views/admin.py`: bloco **5️⃣ Importar / Exportar Cadastros (prof_iseduc)**
+- [x] `SysAva/scripts/importar_cadastros_prof_iseduc.py`: CLI dry-run/apply
+- [x] Testes unitários nos dois projetos (`tests/unit/test_cadastros.py`, `SysAva/tests/test_cadastros_prof_iseduc.py`)
+
+### Critérios de aceite
+- Exportar `.zip` de um workspace e importar no SysAva sem duplicar registros.
+- Reimportar o mesmo pacote é idempotente (tudo existente, 0 novos).
+- Admin mostra prévia/dry-run antes de aplicar e permite exportar o cadastro atual.
+- Funciona com banco SysAva zerado (cria escola, turmas, disciplinas, alunos e professor opcional).
+
+### Status
+Implementado e testado: unitários (7 prof_iseduc / 3 SysAva), CLI dry-run real e roundtrip exportação SysAva → pacote → dry-run (3 turmas, 23 disciplinas, 67 alunos existentes). Falta validação visual final na UI do admin em produção.
