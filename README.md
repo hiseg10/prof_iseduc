@@ -66,10 +66,25 @@ tests/          Unitários, integração, E2E, fixtures, screenshots e relatóri
 - **CLI SysAva:** `python scripts/importar_cadastros_prof_iseduc.py --file cadastros.zip` (dry-run) e `--apply` para gravar.
 - O pacote contém `cadastros.json`, `manifest.json` e CSVs (escola, professor, turmas, disciplinas, alunos, matrículas), sem notas nem credenciais.
 
-## Configuração local
+## Configuração local (Windows)
 
+O jeito recomendado em qualquer máquina Windows é usar os atalhos `.bat`, que
+executam `scripts\setup_windows.ps1` passo a passo:
+
+1. **Verifica Python 3.11** (`py -3.11`, PATH e caminhos comuns).
+2. Se não existir, mostra as versões encontradas e pergunta se pode instalar o
+   **Python 3.11 automaticamente**:
+   - tenta `winget install --id Python.Python.3.11`;
+   - se falhar, baixa o instalador oficial `python-3.11.9-amd64.exe` e instala
+     em modo silencioso para o usuário atual, com `pip` e `py` launcher.
+3. Cria/valida o `.venv` com Python 3.11 (recria se estiver em outra versão).
+4. Instala as dependências do `requirements.txt` (controle por hash; só reinstala
+   quando o arquivo muda).
+5. Verifica o Chrome; se não houver, baixa o Chromium do Playwright.
+6. Inicia o app Streamlit escolhido.
+
+Manual (equivalente):
 ```powershell
-cd E:\dev\prof_iseduc
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m playwright install chromium

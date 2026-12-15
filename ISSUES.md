@@ -33,6 +33,7 @@ status.
 | IS-016 | QA: fixtures do portal, testes unitários/integração/E2E | ⚪ | - |
 | IS-017 | Bootloader inicial (Playwright/Streamlit) + workspaces por escola/ano/professor | 🟡 | 2026-12-15 |
 | IS-018 | Pacote de Cadastros: exportação no prof_iseduc + importação/exportação no SysAva (admin + CLI) | 🟢 | 2026-12-15 |
+| IS-019 | Launcher Windows automatizado: detecta/instala Python 3.11 (winget ou instalador oficial), cria .venv e instala dependências | 🟢 | 2026-12-15 |
 
 ---
 
@@ -117,3 +118,23 @@ Permitir que o SysAva comece zerado e receba do prof_iseduc os cadastros extraí
 
 ### Status
 Implementado e testado: unitários (7 prof_iseduc / 3 SysAva), CLI dry-run real e roundtrip exportação SysAva → pacote → dry-run (3 turmas, 23 disciplinas, 67 alunos existentes). Falta validação visual final na UI do admin em produção.
+
+---
+
+## IS-019 — Launcher Windows automatizado (Python 3.11) 🟢
+
+### Objetivo
+Permitir que outro professor rode `run_bootloader.bat`/`run_cadastros.bat` numa
+máquina sem Python 3.11, com detecção e instalação automática do Python 3.11.
+
+### Implementação
+- [x] `scripts/setup_windows.ps1` com 5 passos (detectar Python 3.11, instalar
+      via winget ou instalador oficial 3.11.9 silencioso, criar/validar .venv,
+      instalar dependências por hash do requirements, checar Chrome/Chromium e iniciar Streamlit)
+- [x] `run_bootloader.bat` e `run_cadastros.bat` chamam o script PowerShell
+- [x] Mensagens passo a passo e opção `-NoRun` para diagnóstico
+- [x] Testado neste PC com `-NoRun`: Python 3.11 encontrado, `.venv` mantido,
+      dependências instaladas e Chrome detectado.
+
+### Pendência
+- [ ] Testar em máquina limpa sem Python 3.11 (instalação via winget/instalador).

@@ -36,3 +36,10 @@
 - **Resumo:** prof_iseduc `7 passed`; SysAva `3 passed`; exportação real do SysAva gerou pacote com 3 turmas, 23 disciplinas e 67 alunos; dry-run de importação reconheceu todos como existentes (0 novos), confirmando idempotência.
 - **Evidências:** `tests/unit/test_cadastros.py`, `SysAva/tests/test_cadastros_prof_iseduc.py`, log CLI (saída local).
 - **Observações:** o teste de aplicação em banco zerado não foi executado para não alterar o Supabase de produção; fazer em projeto/ambiente de teste.
+
+### 2026-12-15 — IS-019 (launcher Windows / Python 3.11)
+- **Escopo:** manual/estrutural
+- **Comando:** `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup_windows.ps1 -NoRun`
+- **Resultado:** PASSOU (neste PC)
+- **Resumo:** detectou Python 3.11 em `C:\Local\apps\Python\3.11.9\python.exe`, validou `.venv`, instalou dependências do requirements e detectou Google Chrome; nenhum app foi iniciado (`-NoRun`).
+- **Observações:** falta testar em máquina limpa sem Python 3.11 para validar winget/instalador oficial.
