@@ -89,3 +89,45 @@
 - **Resultado:** PASSOU (unitários)
 - **Resumo:** `pytest tests/unit -q` → 16 passed; derivado horário semanal dos registros confirmados (ignorando aguardando/excluídas) e integração de sugestão de horário no formulário de planejamento.
 - **Evidências:** `core/horario.py`, `tests/unit/test_horario.py`, `persistence/workspace_data.py`, `portal/coleta.py`, `app/dashboard.py`.
+
+### 2026-12-15 — IS-027 (app unificado + desktop shell + build)
+- **Escopo:** unit + health check do shell + carregamento da UI unificada no Playwright
+- **Resultado:** PARCIAL (falta build PyInstaller real)
+- **Resumo:** `pytest tests/unit -q` → 16 passed; `desktop_shell.py --check` OK; `app/main.py` abriu a tela de login no Playwright sem erros de console; criados spec PyInstaller, script de build, Inno Setup e workflow GitHub Actions Windows.
+- **Evidências:** `app/main.py`, `desktop_shell.py`, `prof_iseduc.spec`, `scripts/build_windows.ps1`, `.github/workflows/windows-build.yml`, `artifacts/logs/ui_check.log`.
+- **Observações:** gerar o instalador/zip no CI/máquina limpa e validar `prof_iseduc.exe` e o modo cloud.
+
+### 2026-12-15 — IS-028 (Configurações de carga horária/rótulos/grade)
+- **Escopo:** unit + compilação
+- **Resultado:** PASSOU (unitários)
+- **Resumo:** `pytest tests/unit -q` → 17 passed; config de tipos de carga/rótulos/grade, preenchimento de rótulos com disciplina e exportação do horário semanal manual com `tipo_carga`; coleta não sobrescreve grade manual.
+- **Evidências:** `persistence/grade_horaria.py`, `app/configuracoes.py`, `tests/unit/test_grade_horaria.py`.
+- **Observações:** falta validação visual no Streamlit.
+
+### 2026-12-15 — IS-029 (calendário anual, horários e ementas via PDF)
+- **Escopo:** unit + compilação
+- **Resultado:** PASSOU (unitários com texto sintético)
+- **Resumo:** `pytest tests/unit -q` → 21 passed; extração de calendário, ementa/trimestres, segmentação por disciplina, persistência de calendário/horários/ementas e sincronização com a grade; smoke test da tela Configurações via `AppTest` sem exceções (6 abas renderizadas).
+- **Evidências:** `core/pdf_planejamento.py`, `persistence/config_anual.py`, `app/configuracoes.py`, `scripts/extrair_pdfs_planejamento.py`, `tests/unit/test_pdf_planejamento.py`.
+- **Observações:** falta testar com PDFs reais da SEDUC (layout pode variar) e validação visual no navegador.
+
+### 2026-12-15 — IS-030 (calendário SEDUC 2026 + ementas curso técnico)
+- **Escopo:** unit + extração em PDFs reais
+- **Resultado:** PASSOU
+- **Resumo:** PDF Calendário Pedagógico 2026 → 3 trimestres (19/02–17/12, 67/64/69 dias, limites 27/05, 07/09, 17/12), 17 feriados, 10 sábados letivos, sem ementa falsa; PDF Ementa 2024 Desenvolvimento de Sistemas → 23 componentes com série/CH/resumo/competências/habilidades/referências, sem calendário falso; `pytest tests/unit -q` → 23 passed.
+- **Evidências:** `core/pdf_planejamento.py`, `persistence/config_anual.py`, `config/calendarios/seduc_piaui_2026.json`, `tests/unit/test_pdf_planejamento.py`, `app/configuracoes.py`.
+- **Observações:** outras ementas/currículos podem variar de layout; revisar na tela antes de usar.
+
+### 2026-12-15 — IS-031 (frequência na aula + planejamento trimestral imprimível)
+- **Escopo:** unit + smoke UI (AppTest)
+- **Resultado:** PASSOU
+- **Resumo:** plano de aula com lista de faltas configurável (toggle e alunos incluídos em Configurações → Frequência); planejamento trimestral montado com calendário/ementas dos PDFs + planos/faltas e HTML A4 com botão imprimir; `pytest tests/unit -q` → 25 passed; `AppTest` da página Planejamento com 2 abas, multiselect e download sem exceções.
+- **Evidências:** `app/dashboard.py`, `app/configuracoes.py`, `persistence/planejamento.py`, `persistence/planejamento_trimestral.py`, `core/planejamento_trimestral.py`, `config/ementas/desenvolvimento_sistemas_2024.json`, `tests/unit/test_planejamento_trimestral.py`.
+- **Observações:** validar visualmente a impressão A4 no navegador/PDF e testar com workspace real; falta commit.
+
+### 2026-12-15 — IS-032 (assistente virtual, agenda e tokens de IA)
+- **Escopo:** unit + smoke UI (AppTest)
+- **Resultado:** PASSOU (mocks de provedores)
+- **Resumo:** guia de navegação local, parser de comandos de agenda, CRUD de compromissos, preferências/tokens via cofre (keyring/DPAPI), cliente OpenAI/DeepSeek/Gemini com mocks (payload/header corretos e Gemini sem token na URL), página Assistente com chat/gerador/agenda e página Agenda; `pytest tests/unit -q` → 30 passed; `AppTest` de Assistente, Agenda e Configurações sem exceções.
+- **Evidências:** `core/assistente.py`, `persistence/assistente.py`, `persistence/agenda.py`, `persistence/cofre.py`, `app/assistente.py`, `app/agenda.py`, `app/configuracoes.py`, `app/main.py`, `tests/unit/test_assistente.py`.
+- **Observações:** falta testar geração real com tokens OpenAI/DeepSeek/Gemini, validar visualmente o chat e o salvamento do plano gerado; falta commit.

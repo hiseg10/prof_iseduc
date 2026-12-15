@@ -26,8 +26,6 @@ from persistence import usuarios as user_store  # noqa: E402
 
 paths.garantir_dirs()
 
-st.set_page_config(page_title="prof_iseduc · Estação do Professor", page_icon="🎓", layout="wide")
-
 ESTADOS_ATIVOS = {"iniciando", "aguardando_login", "coletando"}
 
 
@@ -204,4 +202,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    try:
+        st.set_page_config(page_title="prof_iseduc · Estação do Professor", page_icon="🎓", layout="wide")
+    except Exception:
+        pass
     main()

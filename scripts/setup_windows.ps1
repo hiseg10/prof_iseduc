@@ -21,7 +21,7 @@ Não pergunta antes de instalar o Python 3.11.
 Apenas prepara o ambiente e sai (para testes/diagnóstico).
 #>
 param(
-    [ValidateSet("bootloader", "cadastros", "estacao", "dashboard")]
+    [ValidateSet("bootloader", "cadastros", "estacao", "dashboard", "desktop")]
     [string]$App = "bootloader",
     [switch]$AutoInstall,
     [switch]$NoRun
@@ -259,6 +259,11 @@ Write-Passo "Passo 5/5 - Iniciando aplicacao"
 if ($NoRun) {
     Write-Host "[OK] Ambiente pronto (NoRun)." -ForegroundColor Green
     exit 0
+}
+if ($App -eq "desktop") {
+    Write-Host "Abrindo prof_iseduc (janela desktop unificada)..." -ForegroundColor Green
+    & $venvPy (Join-Path $Root "desktop_shell.py")
+    exit $LASTEXITCODE
 }
 if ($App -eq "cadastros") {
     $target = "app\cadastros.py"

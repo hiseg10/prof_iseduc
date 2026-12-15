@@ -43,10 +43,47 @@ def salvar_planos(workspace_id: str, planos: list[dict[str, Any]]) -> None:
     os.replace(tmp, arq)
 
 
+def normalizar_frequencia(frequencia: Any) -> dict[str, Any]:
+    """Normaliza a lista de faltas de um plano de aula.
+
+    Estrutura: {"faltas": [{"ra", "nome"}], "total_alunos": N, "presentes": N}.
+    """
+    if not isinstance(frequencia, dict):
+        return {"faltas": [], "total_alunos": 0, "presentes": 0}
+    faltas: list[dict[str, str]] = []
+    vistos = set()
+    for f in frequencia.get("faltas") or []:
+        if isinstance(f, dict):
+            ra = str(f.get("ra") or "").strip()
+            nome = str(f.get("nome") or "").strip()
+        else:
+            ra = str(f or "").strip()
+            nome = ""
+        if not ra and not nome:
+            continue
+        chave = ra or nome
+        if chave in vistos:
+            continue
+        vistos.add(chave)
+        faltas.append({"ra": ra, "nome": nome})
+    try:
+        total = int(frequencia.get("total_alunos") or 0)
+    except (TypeError, ValueError):
+        total = 0
+    presentes = frequencia.get("presentes")
+    try:
+        presentes_int = int(presentes) if presentes is not None else max(0, total - len(faltas))
+    except (TypeError, ValueError):
+        presentes_int = max(0, total - len(faltas))
+    return {"faltas": faltas, "total_alunos": total, "presentes": max(0, presentes_int)}
+
+
 def adicionar_plano(workspace_id: str, *, turma_codigo: str, disciplina: str,
                     numero_aula: Any, data_planejada: str, horario: str = "",
                     conteudo: str = "", estrategia: str = "",
-                    status: str = "pendente") -> dict[str, Any]:
+                    status: str = "pendente",
+                    frequencia: dict[str, Any] | None = None,
+                    detalhes: str = "") -> dict[str, Any]:
     turma_codigo = str(turma_codigo or "").strip()
     disciplina = str(disciplina or "").strip()
     data_planejada = str(data_planejada or "").strip()
@@ -80,6 +117,8 @@ def adicionar_plano(workspace_id: str, *, turma_codigo: str, disciplina: str,
         "horario": str(horario or "").strip(),
         "conteudo": str(conteudo or "").strip(),
         "estrategia": str(estrategia or "").strip(),
+        "detalhes": str(detalhes or "").strip(),
+        "frequencia": normalizar_frequencia(frequencia or {}),
         "status": status,
         "criado_em": agora,
         "atualizado_em": agora,
@@ -98,6 +137,22 @@ def atualizar_status(workspace_id: str, plano_id: str, status: str) -> dict[str,
     for p in planos:
         if str(p.get("id")) == str(plano_id):
             p["status"] = status
+            p["atualizado_em"] = _agora()
+            alvo = p
+            break
+    if alvo is None:
+        raise ValueError("Plano não encontrado.")
+    salvar_planos(workspace_id, planos)
+    return alvo
+
+
+def atualizar_frequencia(workspace_id: str, plano_id: str,
+                         frequencia: dict[str, Any]) -> dict[str, Any]:
+    planos = carregar_planos(workspace_id)
+    alvo = None
+    for p in planos:
+        if str(p.get("id")) == str(plano_id):
+            p["frequencia"] = normalizar_frequencia(frequencia)
             p["atualizado_em"] = _agora()
             alvo = p
             break

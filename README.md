@@ -44,6 +44,40 @@ workspaces/     Um diretório/json por escola-ano-professor (ignorado no Git)
 tests/          Unitários, integração, E2E, fixtures, screenshots e relatórios
 ```
 
+## Aplicação unificada e versão desktop
+
+**Configurações:** página do app unificado com:
+  - **Calendário anual:** ano letivo, início/fim, trimestres (início/fim/limite iSeduc/dias letivos), feriados/recessos e sábados letivos — editável ou importado dos PDFs anuais da SEDUC. O calendário oficial SEDUC/PI **2026** já vem pré-configurado em `config/calendarios/seduc_piaui_2026.json` como padrão para novos workspaces.
+  - **Horários das aulas:** faixas diárias da escola (início/fim, tipo Aula ou Intervalo) que sincronizam automaticamente os horários da grade semanal.
+  - **Ementas:** importa PDFs de planejamento/ementa da SEDUC (upload múltiplo) e extrai por `Componente curricular:` (série, carga horária, EMENTA, competências, habilidades, referências) ou seções EMENTA/OBJETIVOS/CONTEÚDOS/UNIDADES/AVALIAÇÃO/CRONOGRAMA quando existirem; cada disciplina pode ser revisada/editada. As 23 ementas do curso técnico integrado em Desenvolvimento de Sistemas (2024) já vêm empacotadas em `config/ementas/desenvolvimento_sistemas_2024.json` como padrão.
+  - **Frequência:** ativa/desativa a lista de faltas nas aulas individuais e escolhe quais alunos de cada turma aparecem na lista de frequência.
+  - **Planejamento (página):** aba **Aula individual** com plano + frequência/lista de faltas (multiselect de ausentes, salva RAs/nomes no plano) e aba **Planejamento trimestral** quase pronta com dados do calendário/ementas dos PDFs (período, dias letivos, limite iSeduc, feriados/sábados letivos, ementa/objetivos/referências, planos do trimestre e faltas), com campos editáveis salvos e download HTML A4 com botão **Imprimir / Salvar em PDF** para entregar à coordenação.
+  - **🤖 IA / Assistente:** escolha provedor/modelo padrão e salve os API tokens da **OpenAI**, **DeepSeek** e **Gemini**. Os tokens ficam protegidos no Windows via `keyring` (Credential Manager) ou DPAPI (`data/cofre_dpapi/`), nunca em texto puro; há botão para testar a conexão.
+
+## Assistente virtual e Agenda
+
+- **Assistente (não invasivo):** página própria no menu lateral; só responde quando o professor pergunta. Ajuda a **navegar no app** (guia local), responde sobre a **agenda** e permite **gerar planos de aula** com IA (ou modelo básico offline).
+  - **💬 Conversar:** chat com histórico da sessão; comandos de agenda em linguagem natural (ex.: \"agendar reunião dia 20/12 às 14h\", \"ver minha agenda\"); respostas de navegação sem custo de API; perguntas livres usam o provedor/token configurado.
+  - **📝 Gerar plano de aula:** escolhe turma/disciplina/trimestre/data/aula/tema, usa a ementa e o calendário dos PDFs como base, gera o plano (OpenAI/DeepSeek/Gemini), permite editar, baixar `.md` e salvar na fila do Planejamento com o texto detalhado.
+  - **📅 Agenda:** próximos compromissos e agendamento rápido; a página **Agenda** no menu tem CRUD completo (concluir, reabrir, remover).
+- **Agenda de Compromissos:** armazenada localmente por professor (`data/agenda/<professor>.json`), com data, hora, título, observações, status e origem (manual/assistente).
+- **Tipos de carga** por disciplina (`anual`/`mensal`), **rótulos** da grade, **grade semanal** por turma e preenchimento dos rótulos selecionados com a disciplina;
+- gera o horário semanal efetivo para o Planejamento/Dashboard e planos pendentes de uma semana.
+
+Também existe o CLI:
+```powershell
+.\.venv\Scripts\python.exe scripts\extrair_pdfs_planejamento.py --pasta data\pdfs_planejamento
+.\.venv\Scripts\python.exe scripts\extrair_pdfs_planejamento.py --arquivo calendario.pdf --workspace-id <id> --apply
+```
+
+Agora todas as telas ficam em **um único app Streamlit** (`app/main.py`) com navegação lateral:
+**Início, Bootloader, Aulas, Notas, Planejamento, Consolidação, Configurações, Cadastros e Backup**.
+
+- **Desktop (recomendado):** `run_desktop.bat` (ou opção `[9]` no menu principal) sobe o backend unificado oculto e abre uma **janela única** com `pywebview` (WebView2/Edge). No build empacotado, o professor só executa `prof_iseduc.exe`.
+- **Build Windows:** `scripts/build_windows.ps1` → PyInstaller (`prof_iseduc.spec`) gera `dist/prof_iseduc/prof_iseduc.exe` + `dist/prof_iseduc_windows.zip`; opcionalmente `installer/prof_iseduc.iss` gera o instalador com Inno Setup. O GitHub Actions `.github/workflows/windows-build.yml` roda testes e publica o zip como artifact.
+- **Modo nuvem:** defina `PROF_ISEDUC_MODE=cloud` (env ou secrets). A mesma navegação/abas funciona, mas as ações de automação do portal (Bootloader, coleta de aulas/notas) ficam bloqueadas com aviso para usar o desktop.
+- Os launchers antigos (`run_bootloader.bat`, `run_estacao.bat`, `run_dashboard.bat`, `run_cadastros.bat`) continuam existindo para desenvolvimento/diagnóstico, mas o uso normal é o app unificado.
+
 ## Menu principal (passo a passo)
 
 Execute **`prof_iseduc.bat`** (ou o alias `prof_seduc.bat`). Ele abre um menu de apresentação com:

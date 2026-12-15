@@ -28,8 +28,6 @@ paths.garantir_dirs()
 STATUS_COLETA = paths.DATA_DIR / "coleta_status.json"
 ESTADOS_ATIVOS = {"iniciando", "aguardando_login", "coletando"}
 
-st.set_page_config(page_title="prof_iseduc · Estação", page_icon="🎓", layout="wide")
-
 
 def _ler_status() -> dict:
     try:
@@ -170,8 +168,11 @@ def pagina_aulas(ws: dict | None):
     c2.metric("Turmas no workspace", len(ws.get("turmas") or []))
     c3.metric("Última coleta", (dados.get("coletado_em") or "—")[:19].replace("T", " "))
     ativo = _coleta_em_andamento(wid, "aulas")
+    cloud = paths.modo_cloud()
+    if cloud:
+        st.info("Modo nuvem: a coleta no portal está disponível apenas na versão desktop.")
     if st.button("Coletar registros de aulas no portal iSeduc", type="primary",
-                 disabled=ativo, key="est_aulas_coletar"):
+                 disabled=ativo or cloud, key="est_aulas_coletar"):
         _iniciar_coleta("aulas", wid)
         st.rerun()
     st.caption("Abre o portal e lê a tela 'Registro de aulas' de cada turma/disciplina do workspace. Se houver sessão/credenciais salvas no Windows, tenta entrar automaticamente; senão aguarda login manual.")
@@ -237,7 +238,10 @@ def pagina_notas(ws: dict | None):
     sel_tri = st.selectbox("Trimestre", list(tri_opcoes.keys()), key="est_notas_tri")
     trimestres = tri_opcoes[sel_tri]
     ativo = _coleta_em_andamento(wid, "notas")
-    if st.button("Coletar notas no portal iSeduc", type="primary", disabled=ativo,
+    cloud = paths.modo_cloud()
+    if cloud:
+        st.info("Modo nuvem: a coleta no portal está disponível apenas na versão desktop.")
+    if st.button("Coletar notas no portal iSeduc", type="primary", disabled=ativo or cloud,
                  key="est_notas_coletar"):
         _iniciar_coleta("notas", wid, turma_codigo, disciplina, trimestres=trimestres)
         st.rerun()
@@ -356,4 +360,8 @@ def main():
 
 
 if __name__ == "__main__":
+    try:
+        st.set_page_config(page_title="prof_iseduc · Estação", page_icon="🎓", layout="wide")
+    except Exception:
+        pass
     main()

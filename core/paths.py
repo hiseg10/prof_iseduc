@@ -18,3 +18,15 @@ def garantir_dirs() -> None:
     """Cria os diretórios locais básicos caso não existam."""
     for path in (DATA_DIR, ARTIFACTS_DIR, WORKSPACES_DIR, LOGS_DIR):
         os.makedirs(path, exist_ok=True)
+
+
+def modo_cloud() -> bool:
+    """True quando rodando no deploy online (sem automação do portal)."""
+    valor = str(os.environ.get("PROF_ISEDUC_MODE") or "").strip().lower()
+    if not valor:
+        try:
+            import streamlit as st
+            valor = str(st.secrets.get("PROF_ISEDUC_MODE") or "").strip().lower()
+        except Exception:
+            valor = ""
+    return valor in ("cloud", "online", "nuvem")

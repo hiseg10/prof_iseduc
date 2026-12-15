@@ -1,0 +1,149 @@
+{
+  "ano_letivo": 2026,
+  "inicio": "2026-02-19",
+  "fim": "2026-12-17",
+  "trimestres": {
+    "1": {
+      "inicio": "2026-02-19",
+      "fim": "2026-05-22",
+      "limite_iseduc": "2026-05-27",
+      "dias_letivos": 67
+    },
+    "2": {
+      "inicio": "2026-05-25",
+      "fim": "2026-09-04",
+      "limite_iseduc": "2026-09-07",
+      "dias_letivos": 64
+    },
+    "3": {
+      "inicio": "2026-09-08",
+      "fim": "2026-12-11",
+      "limite_iseduc": "2026-12-17",
+      "dias_letivos": 69
+    }
+  },
+  "feriados": [
+    {
+      "data": "2026-02-16",
+      "descricao": "15 16 17 18 19 20 21 16 a 18 Feriados"
+    },
+    {
+      "data": "2026-02-17",
+      "descricao": "15 16 17 18 19 20 21 16 a 18 Feriados"
+    },
+    {
+      "data": "2026-02-18",
+      "descricao": "15 16 17 18 19 20 21 16 a 18 Feriados"
+    },
+    {
+      "data": "2026-04-02",
+      "descricao": "Dom Seg Ter Qua Qui Sex Sab 02, 03 e 21 Feriados"
+    },
+    {
+      "data": "2026-04-03",
+      "descricao": "Dom Seg Ter Qua Qui Sex Sab 02, 03 e 21 Feriados"
+    },
+    {
+      "data": "2026-04-21",
+      "descricao": "Dom Seg Ter Qua Qui Sex Sab 02, 03 e 21 Feriados"
+    },
+    {
+      "data": "2026-05-01",
+      "descricao": "Dom Seg Ter Qua Qui Sex Sab 1 Feriado"
+    },
+    {
+      "data": "2026-06-04",
+      "descricao": "1 2 3 4 5 6 4 Feriado"
+    },
+    {
+      "data": "2026-09-07",
+      "descricao": "1 2 3 4 5 7 Feriado"
+    },
+    {
+      "data": "2026-10-12",
+      "descricao": "4 5 6 7 8 9 10 12, 15, 19 e 30 Feriados"
+    },
+    {
+      "data": "2026-10-15",
+      "descricao": "4 5 6 7 8 9 10 12, 15, 19 e 30 Feriados"
+    },
+    {
+      "data": "2026-10-19",
+      "descricao": "4 5 6 7 8 9 10 12, 15, 19 e 30 Feriados"
+    },
+    {
+      "data": "2026-10-30",
+      "descricao": "4 5 6 7 8 9 10 12, 15, 19 e 30 Feriados"
+    },
+    {
+      "data": "2026-11-02",
+      "descricao": "1 2 3 4 5 6 7 2 e 20 Feriados"
+    },
+    {
+      "data": "2026-11-20",
+      "descricao": "1 2 3 4 5 6 7 2 e 20 Feriados"
+    },
+    {
+      "data": "2026-12-08",
+      "descricao": "6 7 8 9 10 11 12 8 e 25 Feriados"
+    },
+    {
+      "data": "2026-12-25",
+      "descricao": "6 7 8 9 10 11 12 8 e 25 Feriados"
+    }
+  ],
+  "sabados_letivos": [
+    {
+      "data": "2026-03-07",
+      "dia_equivalente": "",
+      "descricao": "1 2 3 4 5 6 7 7 e 28 Sábados Letivos"
+    },
+    {
+      "data": "2026-03-28",
+      "dia_equivalente": "",
+      "descricao": "1 2 3 4 5 6 7 7 e 28 Sábados Letivos"
+    },
+    {
+      "data": "2026-04-11",
+      "dia_equivalente": "",
+      "descricao": "1 2 3 4 11 Sábado Letivo"
+    },
+    {
+      "data": "2026-05-09",
+      "dia_equivalente": "",
+      "descricao": "1 2 9 Sábado Letivo"
+    },
+    {
+      "data": "2026-06-27",
+      "dia_equivalente": "",
+      "descricao": "21 22 23 24 25 26 27 27 Sábado Letivo"
+    },
+    {
+      "data": "2026-07-11",
+      "dia_equivalente": "",
+      "descricao": "1 2 3 4 11 Sabádo Letivo e Fim do 1º semestre letivo"
+    },
+    {
+      "data": "2026-08-15",
+      "dia_equivalente": "",
+      "descricao": "Dom Seg Ter Qua Qui Sex Sab 15 Sábado Letivo"
+    },
+    {
+      "data": "2026-09-12",
+      "dia_equivalente": "",
+      "descricao": "23 dias letivos 12 e 26 Sábados Letivos"
+    },
+    {
+      "data": "2026-09-26",
+      "dia_equivalente": "",
+      "descricao": "23 dias letivos 12 e 26 Sábados Letivos"
+    },
+    {
+      "data": "2026-12-05",
+      "dia_equivalente": "",
+      "descricao": "1 2 3 4 5 5 Sábado Letivo"
+    }
+  ],
+  "observacoes": "Calendário Pedagógico SEDUC/PI 2026 (PDF oficial); revise as datas.",
+  "fonte": "CALENDÁRIO PEDAGÓGICO_2026 - vf.pdf"
+}

@@ -41,6 +41,12 @@ status.
 | IS-024 | Dashboard com abas Aulas, Notas, Planejamento de aulas para registro, Consolidação de aulas e Backup | 🟢 | 2026-12-15 |
 | IS-025 | Menu principal `prof_iseduc.bat`/`prof_seduc.bat` com apresentação, passo a passo e links dos serviços | 🟢 | 2026-12-15 |
 | IS-026 | Horário semanal derivado das aulas coletadas + sugestão automática de horário no planejamento | 🟢 | 2026-12-15 |
+| IS-027 | App unificado (st.navigation), shell desktop pywebview, build PyInstaller/Inno + GitHub Actions e modo cloud | 🟢 | 2026-12-15 |
+| IS-028 | Configurações: tipo de carga (anual/mensal), rótulos, grade semanal por disciplina e geração de planos da semana | 🟢 | 2026-12-15 |
+| IS-029 | Configurações anuais: calendário letivo, horários/intervalos da escola, ementas por PDF SEDUC (extrator CLI + UI) e exibição no planejamento | 🟢 | 2026-12-15 |
+| IS-030 | Calendário oficial SEDUC/PI 2026 pré-configurado + ementa de curso técnico integrado (componentes, séries, competências/habilidades/referências) | 🟢 | 2026-12-15 |
+| IS-031 | Planejamento: frequência/lista de faltas na aula individual (configurável em Configurações) + aba de planejamento trimestral imprimível com dados dos PDFs | 🟢 | 2026-12-15 |
+| IS-032 | Assistente virtual não invasivo (navegação, geração de planos, agenda) + Agenda de compromissos + tokens OpenAI/DeepSeek/Gemini em Configurações | 🟢 | 2026-12-15 |
 
 ---
 
@@ -248,3 +254,97 @@ máquina sem Python 3.11, com detecção e instalação automática do Python 3.
 ### Validação
 - `py_compile` OK; `pytest tests/unit -q` → 16 passed.
 - Próxima evolução (quando existir a tela de registro de aula): na primeira abertura de “Adicionar aula”, ler as opções do campo **Horário Planejado** do portal para montar o horário mesmo sem registros históricos.
+
+---
+
+## IS-027 — App unificado + shell desktop + build + modo cloud 🟢
+
+### Implementação
+- [x] `app/main.py`: app único com `st.navigation` (Início, Bootloader, Aulas, Notas, Planejamento, Consolidação, Cadastros, Backup), login local/workspace/credenciais únicos.
+- [x] `app/cadastros.py` convertido em `render(user, ws)`; bootloader/estacao/dashboard sem `set_page_config` no topo.
+- [x] `desktop_shell.py`: sobe Streamlit oculto em porta livre, aguarda `/_stcore/health` e abre janela única via `pywebview` (fallback navegador); encerra servidor ao fechar.
+- [x] `run_desktop.bat`, `setup_windows.ps1 -App desktop`, menu principal opção `[9]`.
+- [x] Build: `prof_iseduc.spec`, `scripts/build_windows.ps1`, `installer/prof_iseduc.iss`, `.github/workflows/windows-build.yml`.
+- [x] `PROF_ISEDUC_MODE=cloud`: banner e bloqueio das ações de automação do portal (Bootloader/coletas) mantendo consulta/planejamento/cadastros.
+- [x] `pywebview` e `pyinstaller` adicionados às dependências; `build/` e `dist/` no `.gitignore`.
+
+### Validação
+- `py_compile` OK; `pytest tests/unit -q` → 16 passed; `desktop_shell.py --check` subiu o servidor unificado e respondeu health; UI unificada carregou a tela de login no Playwright sem erros de console.
+- Falta gerar o build real no Windows/CI e testar `prof_iseduc.exe` em máquina limpa.
+
+---
+
+## IS-028 — Configurações de carga horária/rótulos/grade semanal 🟢
+
+### Implementação
+- [x] `persistence/grade_horaria.py`: config por workspace (`dados/grade_horaria.json`) com tipos de carga por disciplina, rótulos, grade horários × dias por turma, preenchimento/limpeza de rótulos com disciplina e exportação para `horario_semanal.json` (`fonte=settings`, `manual=True`, com `tipo_carga`).
+- [x] `app/configuracoes.py`: página **Configurações** no app unificado com abas Tipos de carga, Rótulos e Grade semanal; data_editor para tipos e grade; preencher/limpar rótulos selecionados com disciplina; tabela do horário efetivo; botão “Gerar planos da semana” (cria planos pendentes no Planejamento, sem duplicar).
+- [x] `portal/coleta.py`: coleta de aulas não sobrescreve o horário manual salvo em Configurações.
+- [x] Navegação `app/main.py`: nova página Configurações (⚙️).
+- [x] Testes `tests/unit/test_grade_horaria.py`.
+
+### Validação
+- `py_compile` OK; `pytest tests/unit -q` → 17 passed. Falta validação visual da página no Streamlit.
+
+---
+
+## IS-029 — Calendário anual, horários da escola e ementas dos PDFs SEDUC 🟢
+
+### Implementação
+- [x] `core/pdf_planejamento.py`: extrai texto de PDFs (pdfplumber), calendário anual por heurística (início/fim, trimestres, feriados, sábados letivos) e ementas por disciplina (EMENTA/OBJETIVOS/CONTEÚDOS/UNIDADES/AVALIAÇÃO/CRONOGRAMA e blocos por trimestre).
+- [x] `persistence/config_anual.py`: `calendario_anual.json`, `horarios_aula.json` e `ementas.json` por workspace; horários sincronizam a grade semanal (intervalos de aula e mapa de intervalos).
+- [x] `app/configuracoes.py`: abas **Calendário anual**, **Horários das aulas** e **Ementas** + upload múltiplo de PDFs SEDUC que importa calendário/ementas e permite revisar/editar cada ementa.
+- [x] `app/dashboard.py` → Planejamento: mostra a ementa da disciplina selecionada (resumo, objetivos, conteúdos e trimestres).
+- [x] `scripts/extrair_pdfs_planejamento.py`: CLI com `--pasta`/`--arquivo`, dry-run para JSON e `--workspace-id ... --apply` para salvar no workspace.
+- [x] Testes `tests/unit/test_pdf_planejamento.py`.
+
+### Validação
+- `py_compile` OK; `pytest tests/unit -q` → 21 passed; `AppTest` da página Configurações renderizou as 6 abas sem exceções. Falta testar com PDFs reais da SEDUC e validação visual no navegador.
+
+---
+
+## IS-030 — Calendário SEDUC/PI 2026 padrão + ementas de curso técnico integrado 🟢
+
+### Implementação
+- [x] Calendário 2026 extraído do PDF oficial e empacotado em `config/calendarios/seduc_piaui_2026.json`; `config_anual.calendario_padrao()` carrega esse calendário automaticamente quando o ano letivo coincide e o workspace ainda não salvou calendário próprio (19/02–17/12/2026; 3 trimestres com dias/limites; 17 feriados e 10 sábados letivos).
+- [x] Parser ajustado ao layout real do PDF SEDUC: trimestres com `dias_letivos`/`limite_iseduc`, datas de feriados/sábados letivos em tabelas mensais (inclusive listas/ranges na mesma linha da grade), e sem confundir PDF de calendário com ementa.
+- [x] Ementas de curso técnico: segmentação por `Componente curricular:` (com continuação de título), preservando todos os componentes; extração de `série`, `carga_horária`, `resumo` (EMENTA), `objetivos` (competências + habilidades), `competencias`, `habilidades`, `referencias`; PDFs de ementa não geram calendário.
+- [x] UI de Ementas exibe série/carga horária e permite revisar referências bibliográficas.
+- [x] Testes novos para layout SEDUC 2026 e ementa multi-componente.
+
+### Validação
+- PDF calendário 2026: 3 trimestres, 17 feriados, 10 sábados letivos, sem ementa falsa.
+- PDF ementa 2024 (Desenvolvimento de Sistemas): **23 componentes** extraídos com série/CH/resumo/competências/habilidades/referências; `pytest tests/unit -q` → 23 passed.
+
+---
+
+## IS-031 — Frequência na aula individual + planejamento trimestral imprimível 🟢
+
+### Implementação
+- [x] `persistence/planejamento.py`: plano de aula ganha `frequencia` (`faltas` com RA/nome, `total_alunos`, `presentes`); `adicionar_plano` e `atualizar_frequencia`.
+- [x] `persistence/config_anual.py`: `config_pedagogica.json` (habilita/desabilita frequência e `alunos_ignorados` por turma), `carregar/salvar_config_pedagogica`, `alunos_para_frequencia`; ementas padrão do curso técnico (23 componentes) carregadas como fallback e busca por nome aproximado (`obter_ementa`).
+- [x] `app/dashboard.py`: página Planejamento dividida em abas **Aula individual** (multiselect de faltas ao criar/editar plano, contagem de presentes/faltas) e **Planejamento trimestral** (turma/disciplina/trimestre; período/dias/limite do calendário SEDUC; feriados e sábados letivos; ementa/objetivos/referências; campos editáveis de metodologia/recursos/avaliação/observações; tabela de planos do trimestre; download HTML A4 com `window.print()`).
+- [x] `persistence/planejamento_trimestral.py` + `core/planejamento_trimestral.py`: persistência dos textos por turma/disciplina/trimestre e geração do HTML imprimível com assinaturas professor/coordenação.
+- [x] `app/configuracoes.py`: nova aba **📋 Frequência** (toggle + lista de alunos por turma com coluna "Incluir na frequência"); Ementas exibem por disciplina do workspace usando busca aproximada.
+- [x] Ementas padrão empacotadas em `config/ementas/desenvolvimento_sistemas_2024.json`.
+- [x] Testes `tests/unit/test_planejamento_trimestral.py`.
+
+### Validação
+- `py_compile` OK; `pytest tests/unit -q` → 25 passed; smoke `AppTest` da página Planejamento renderizou abas, multiselect de faltas e botão de download sem exceções.
+
+---
+
+## IS-032 — Assistente virtual, Agenda e tokens de IA 🟢
+
+### Implementação
+- [x] `core/assistente.py`: guia de navegação do app (respostas locais por palavras-chave), detecção de consulta/agendamento de compromissos em linguagem natural, system prompt, prompt de plano de aula e modelo básico offline.
+- [x] `persistence/agenda.py`: agenda local por professor (`data/agenda/<user>.json`) com adicionar/listar/próximos/atualizar status/remover/texto.
+- [x] `persistence/assistente.py`: provedores OpenAI, DeepSeek (OpenAI-compatível) e Gemini; preferências de provedor/modelo em `data/ia_config.json`; tokens no cofre do Windows (`cofre.salvar_segredo/obter_segredo/resumo_segredo/remover_segredo`, keyring/DPAPI); cliente HTTP com mensagens de erro sem expor token; teste de conexão.
+- [x] `app/configuracoes.py`: aba **🤖 IA / Assistente** com provedor/modelo padrão, salvar/testar/remover token de cada provedor.
+- [x] `app/assistente.py`: página **Assistente** (não invasiva) com abas **Conversar** (chat, navegação, agenda por comando, IA quando há token), **Gerar plano de aula** (usa ementa/calendário, gera/edita/baixa .md/salva na fila com detalhes) e **Agenda** (próximos + agendamento rápido).
+- [x] `app/agenda.py`: página **Agenda** com CRUD de compromissos (adicionar, concluir/reabrir, remover, filtros).
+- [x] `app/main.py`: novas páginas **Assistente** e **Agenda** na navegação lateral; `persistence/planejamento.py` aceita `detalhes` do plano gerado e o Dashboard exibe o plano detalhado.
+- [x] Testes `tests/unit/test_assistente.py`.
+
+### Validação
+- `py_compile` OK; `pytest tests/unit -q` → 30 passed; smoke `AppTest` de Assistente, Agenda e Configurações sem exceções. Chamadas HTTP OpenAI/Gemini testadas com mocks; falta testar com tokens reais e validar visualmente o chat/gerador.

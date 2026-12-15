@@ -306,9 +306,13 @@ def executar_coleta_aulas(workspace_id: str, *, log: LogFn | None = None,
         salvo = wdata.salvar_aulas_registradas(workspace_id, registros, meta)
         try:
             from core import horario as horario_mod
-            horario = horario_mod.derivar_horario_semanal(workspace, registros)
-            wdata.salvar_horario_semanal(workspace_id, horario)
-            log(f"Horário semanal atualizado: {len(horario.get('itens') or [])} combinação(ões) dia/horário/disciplina.")
+            horario_atual = wdata.carregar_horario_semanal(workspace_id)
+            if str(horario_atual.get("fonte") or "") == "settings":
+                log("Horário semanal manual (Configurações) mantido; a coleta não sobrescreve.")
+            else:
+                horario = horario_mod.derivar_horario_semanal(workspace, registros)
+                wdata.salvar_horario_semanal(workspace_id, horario)
+                log(f"Horário semanal atualizado: {len(horario.get('itens') or [])} combinação(ões) dia/horário/disciplina.")
         except Exception as exc:  # noqa: BLE001
             log(f"Aviso ao montar horário semanal: {str(exc)[:120]}")
         log(f"Coleta de aulas concluída: {len(registros)} registro(s).")

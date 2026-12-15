@@ -19,6 +19,9 @@ data/*.db-wal
 data/*.db-shm
 data/*.sqlite
 data/*.json
+data/ia_config.json
+data/agenda/
+data/planejamento_extraido/
 data/sessoes_portal/
 data/cofre_dpapi/
 !data/.gitkeep
@@ -54,3 +57,5 @@ tests/fixtures/*
 .idea/
 .vscode/
 *.log
+build/
+dist/

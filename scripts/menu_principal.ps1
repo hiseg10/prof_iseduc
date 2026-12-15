@@ -163,6 +163,9 @@ function Show-Cabecalho {
         if ($s.Passo -lt $Servicos.Count) { Write-Host "   |   " -ForegroundColor DarkGray -NoNewline } else { Write-Host "" }
     }
     Write-Host ""
+    Write-Host "  [9] " -ForegroundColor Yellow -NoNewline
+    Write-Host "Abrir prof_iseduc DESKTOP (versao unificada, janela unica)" -ForegroundColor Green
+    Write-Host ""
     Write-Host ("=" * 58) -ForegroundColor DarkGray -NoNewline
     Write-Host " " -NoNewline
     Write-Host ("=" * 43) -ForegroundColor DarkGray
@@ -173,6 +176,7 @@ function Show-Cabecalho {
     Write-Host "  - [3] Dashboard: abas Aulas, Notas, Planejamento, Consolidacao e Backup." -ForegroundColor DarkGray
     Write-Host "  - [4] Cadastros: exporta/importa cadastros prof_iseduc <-> SysAva." -ForegroundColor DarkGray
     Write-Host "  - Servicos ONLINE abrem direto no navegador; parados iniciam em nova janela." -ForegroundColor DarkGray
+    Write-Host "  - [9] Abre a versao DESKTOP unificada (uma janela so, todas as telas)." -ForegroundColor DarkGray
     Write-Host ("=" * 104) -ForegroundColor DarkCyan
     Write-Host ""
     Write-Host " [" -ForegroundColor Yellow -NoNewline
@@ -287,6 +291,17 @@ function Abrir-Backups {
     Write-Host ("Pasta de backups aberta: {0}" -f $dir) -ForegroundColor Green
 }
 
+function Abrir-Desktop {
+    $venvPy = Join-Path $Root ".venv\Scripts\python.exe"
+    if (Test-Path $venvPy) {
+        Write-Host "Abrindo prof_iseduc DESKTOP (janela unica)..." -ForegroundColor Green
+        Start-Process -FilePath $venvPy -ArgumentList "desktop_shell.py" -WorkingDirectory $Root -WindowStyle Hidden
+    } else {
+        Write-Host "Ambiente ainda nao configurado; executando preparacao (pode pedir Python 3.11)..." -ForegroundColor Yellow
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Setup -App desktop
+    }
+}
+
 $escolha = if ($Opcao) { $Opcao.Trim() } else { $null }
 while ($true) {
     if (-not $escolha) {
@@ -309,6 +324,7 @@ while ($true) {
         "6" { Abrir-Links }
         "7" { Ver-Cadastros }
         "8" { Abrir-Backups }
+        "9" { Abrir-Desktop }
         "0" { return }
         default { Write-Host "Opcao invalida." -ForegroundColor Red }
     }

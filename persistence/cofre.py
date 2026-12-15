@@ -142,6 +142,70 @@ def resumo_credenciais(chave: str) -> dict[str, Any]:
     }
 
 
+# ---------------- Segredos genéricos (tokens de IA etc.) ----------------
+
+def salvar_segredo(chave: str, valor: str) -> str:
+    """Salva um segredo (ex.: token de IA) no Windows; nunca em texto puro."""
+    valor = str(valor or "").strip()
+    if not valor:
+        raise ValueError("Informe o token/segredo.")
+    payload = {"valor": valor}
+    kr = _keyring()
+    if kr is not None and keyring_disponivel():
+        try:
+            kr.set_password(SERVICO, f"secret:{chave}", json.dumps(payload, ensure_ascii=False))
+            return "keyring"
+        except Exception:
+            pass
+    _dpapi_salvar(f"secret-{chave}", payload)
+    return "dpapi"
+
+
+def obter_segredo(chave: str) -> str | None:
+    kr = _keyring()
+    if kr is not None and keyring_disponivel():
+        try:
+            bruto = kr.get_password(SERVICO, f"secret:{chave}")
+            if bruto:
+                dados = json.loads(bruto)
+                if isinstance(dados, dict) and dados.get("valor"):
+                    return str(dados["valor"])
+        except Exception:
+            pass
+    dados = _dpapi_ler(f"secret-{chave}")
+    if isinstance(dados, dict) and dados.get("valor"):
+        return str(dados["valor"])
+    return None
+
+
+def resumo_segredo(chave: str) -> dict[str, Any]:
+    kr = _keyring()
+    if kr is not None and keyring_disponivel():
+        try:
+            if kr.get_password(SERVICO, f"secret:{chave}"):
+                return {"salvo": True, "backend": "keyring"}
+        except Exception:
+            pass
+    if _dpapi_file(f"secret-{chave}").exists():
+        return {"salvo": True, "backend": "dpapi"}
+    return {"salvo": False, "backend": ""}
+
+
+def remover_segredo(chave: str) -> None:
+    kr = _keyring()
+    if kr is not None and keyring_disponivel():
+        try:
+            kr.delete_password(SERVICO, f"secret:{chave}")
+        except Exception:
+            pass
+    try:
+        arquivo = _dpapi_file(f"secret-{chave}")
+        if arquivo.exists():
+            arquivo.unlink()
+    except Exception:
+        pass
+
+
 def remover_credenciais(chave: str) -> None:
     kr = _keyring()
     if kr is not None and keyring_disponivel():

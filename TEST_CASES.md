@@ -165,6 +165,41 @@
 | TC-HOR-004 | Coleta de aulas atualiza horário | Horário semanal gerado ao final da coleta | integração | P1 |
 | TC-HOR-005 | Planejamento com horário sugerido | Formulário mostra selectbox com sugestões e permite digitar outro | manual | P1 |
 
+## 8.7 Configurações de carga horária/rótulos/grade
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-CFG-001 | Inferir tipo de carga por disciplina | Anuais (PCII/Mentorias/IA) = anual; demais = mensal | unit | P0 |
+| TC-CFG-002 | Adicionar/editar/remover rótulo | Rótulo salvo com tipo anual/mensal | unit | P0 |
+| TC-CFG-003 | Preencher rótulos selecionados com disciplina | Células com o rótulo recebem a disciplina | unit | P0 |
+| TC-CFG-004 | Gerar horário semanal manual | `horario_semanal.json` com fonte=settings, manual=true, tipo_carga | unit | P0 |
+| TC-CFG-005 | Coleta de aulas com grade manual | Não sobrescreve a grade manual | integração | P0 |
+| TC-CFG-006 | Gerar planos da semana | Cria pendentes sem duplicar data/horário/disciplina | manual | P1 |
+
+## 8.8 Calendário anual, horários e ementas (PDF SEDUC)
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-CAL-001 | Extrair calendário de texto/PDF | Início/fim, trimestres, feriados e sábados letivos preenchidos | unit | P0 |
+| TC-EME-001 | Extrair seções da ementa | Resumo, objetivos, conteúdos, avaliação e trimestres | unit | P0 |
+| TC-EME-002 | Segmentar PDF por disciplina | Identifica disciplina pelo nome do arquivo/títulos | unit | P0 |
+| TC-EME-003 | Persistir e fundir calendário/ementas | JSON por workspace; merge preserva conteúdo existente | unit | P0 |
+| TC-HOR-006 | Salvar horários/intervalos da escola | Sincroniza horários da grade semanal | unit | P0 |
+| TC-EME-004 | Importar PDF real da SEDUC | Extrai dados úteis e permite revisão/edição | manual | P1 |
+| TC-EME-005 | Ementa exibida no Planejamento | Expander com ementa da disciplina selecionada | manual | P1 |
+| TC-FRE-001 | Configurar frequência | Toggle ativo/inativo e exclusão de alunos da lista persistem | unit | P0 |
+| TC-FRE-002 | Plano com lista de faltas | Salva faltas (RA/nome), total e presentes; edição atualiza | unit | P0 |
+| TC-TRI-001 | Planejamento trimestral com dados dos PDFs | Período/dias/limite, ementa/objetivos e planos do trimestre | unit | P0 |
+| TC-TRI-002 | HTML imprimível A4 | Contém escola/professor/turma/ementa/planos/faltas e botão imprimir | unit | P0 |
+| TC-TRI-003 | Impressão/entrega à coordenação | Baixar HTML e imprimir/salvar em PDF no navegador | manual | P1 |
+| TC-IA-001 | Configurar token OpenAI/DeepSeek/Gemini | Token salvo no cofre (keyring/DPAPI), não aparece em texto puro | unit | P0 |
+| TC-IA-002 | Chamadas OpenAI/Gemini | Endpoint, headers e payload corretos; sem token na URL do Gemini | unit | P0 |
+| TC-IA-003 | Sem token de IA | Assistente responde navegação/agenda e orienta configurar token | unit | P0 |
+| TC-AGE-001 | Agenda CRUD | Adiciona, lista próximos/texto, conclui/reabre, remove | unit | P0 |
+| TC-AGE-002 | Comando natural de agenda | "agendar reunião dia 20/12 às 14h" cria compromisso correto | unit | P0 |
+| TC-ASS-001 | Navegação local | Perguntas "onde/como" retornam a página/aba certa | unit | P0 |
+| TC-ASS-002 | Gerar plano com IA + salvar | Plano gerado editável, baixável e salvo na fila com `detalhes` | manual | P1 |
+
 ## 9. Regressão e exceções
 
 - Todo bug corrigido ganha um caso de regressão com ID próprio.
