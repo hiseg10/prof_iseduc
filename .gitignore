@@ -1,0 +1,51 @@
+# ambientes e Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# segredos
+.env
+*.secret
+credentials.json
+secrets.toml
+
+# dados locais / banco
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.sqlite
+
+# artefatos de execução (manter pastas vazias via .gitkeep)
+artifacts/aulas/pendentes/*
+artifacts/aulas/prontas/*
+artifacts/aulas/registradas/*
+!artifacts/aulas/*/.gitkeep
+artifacts/logs/*
+!artifacts/logs/.gitkeep
+artifacts/fichas/*
+!artifacts/fichas/.gitkeep
+artifacts/payloads/*
+!artifacts/payloads/.gitkeep
+
+# workspaces locais (dados de professor/escola/alunos)
+workspaces/*
+!workspaces/.gitkeep
+
+# evidências de teste com possíveis dados sensíveis
+tests/screenshots/*
+!tests/screenshots/.gitkeep
+tests/videos/*
+!tests/videos/.gitkeep
+tests/reports/*
+!tests/reports/.gitkeep
+tests/fixtures/*
+!tests/fixtures/.gitkeep
+
+# ferramentas
+.idea/
+.vscode/
+*.log

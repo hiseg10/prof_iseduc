@@ -1,0 +1,104 @@
+# TEST_CASES.md — Cenários e casos de teste
+
+> Casos iniciais planejados. Serão expandidos conforme cada issue for implementada.
+
+## Convenções
+
+- **ID:** `TC-<área>-NNN`
+- **Prioridade:** P0 (crítico), P1 (alto), P2 (normal)
+- **Tipo:** unit / integration / e2e / regression
+
+## 1. Calendário e datas (core/calendario)
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-CAL-001 | Data de aula posterior a hoje | Rejeitada ("não pode futuro") | unit | P0 |
+| TC-CAL-002 | Data em feriado/recesso/exame | Rejeitada ou sinalizada conforme regra | unit | P0 |
+| TC-CAL-003 | Sábado letivo com dia equivalente da disciplina | Aceito com horário do dia equivalente | unit | P0 |
+| TC-CAL-004 | Sábado comum (sem letivo) | Rejeitado | unit | P0 |
+| TC-CAL-005 | Cálculo de buracos no passado | Lista `Aula Excluída Núcleo Gestor` e sábados letivos sem registro | unit | P0 |
+| TC-CAL-006 | Início/fim do ano letivo | Respeitados os limites da janela anual | unit | P1 |
+
+## 2. Planejamento e carga (core/planejamento)
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-PLN-001 | Carga 40: registradas + prontas + pendentes | `faltantes = max(0, carga - soma)` | unit | P0 |
+| TC-PLN-002 | Plano duplicado (mesma data + horário + turma + disciplina) | Bloqueado/avisado | unit | P0 |
+| TC-PLN-003 | Excesso de planos além da carga | Sinalizado como excedente | unit | P1 |
+| TC-PLN-004 | Status `Aguardando confirmação` | Não conta como confirmada; alerta gerado | unit | P0 |
+| TC-PLN-005 | Registro local sem correspondência no portal | Detectado na reconciliação | integration | P1 |
+
+## 3. Portal — sessão e aulas (portal/)
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-POR-001 | Login com credenciais válidas | Entra no iframe de listagem | e2e/mock | P0 |
+| TC-POR-002 | Timeout/portal lento no login | Retry controlado e erro claro | integration | P1 |
+| TC-POR-003 | Registro de aula feliz (5 abas + frequência) | Aula salva e relida no portal | e2e real (autorizado) | P0 |
+| TC-POR-004 | Registro em data futura | Bloqueado antes de abrir o formulário | unit/integration | P0 |
+| TC-POR-005 | Registro em sábado letivo | Permitido com horário equivalente | integration | P0 |
+| TC-POR-006 | Registro em aula excluída pelo gestor | Identificado como buraco; regra de preenchimento validada | integration | P1 |
+| TC-POR-007 | Portal deixa status `Aguardando confirmação` | Plano não vai para `registradas` como confirmado; status registrado | integration | P0 |
+| TC-POR-008 | Falha no meio do lote (ex.: aba Plano de Aula) | Plano permanece pendente; log + screenshot; retomada só dos falhos | integration | P0 |
+| TC-POR-009 | Duplicidade detectada pelo portal | Pula sem criar registro duplicado | integration | P0 |
+
+## 4. Notas (core/notas + portal/)
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-NOT-001 | Payload válido NM1/NM2/NM3 por RA | Formato normalizado e válido | unit | P0 |
+| TC-NOT-002 | Nota fora de 0..10 / inválida | Rejeitada | unit | P0 |
+| TC-NOT-003 | Regra `0 → 4` | Zeros elegíveis viram 4 | unit | P0 |
+| TC-NOT-004 | Aluno AEE/Licença com nota < 6 | Piso 6 aplicado (se nota do portal < 6) | unit | P0 |
+| TC-NOT-005 | Aluno Transferido/Fora do portal | Removido do payload | unit | P0 |
+| TC-NOT-006 | Disciplina mensal | Mesmo conjunto replicado nos 3 trimestres | unit | P0 |
+| TC-NOT-007 | Disciplina anual | Valores independentes por trimestre | unit | P0 |
+| TC-NOT-008 | Lançamento real de NM e releitura pós-F5 | Células conferem; divergência regravada/reportada | e2e real | P0 |
+
+## 5. Recuperação (core/recuperacao + portal/)
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-REC-001 | RM específica de T1/T2/T3 | Escolhida pelo trimestre correto | unit | P0 |
+| TC-REC-002 | Várias RM no mesmo trimestre | Usa a maior nota | unit | P0 |
+| TC-REC-003 | Disciplina técnica + `replicar` | Gera 1/2/3RPT | unit | P0 |
+| TC-REC-004 | Campo RPT `disabled` (aprovado/sem NM) | Registra bloqueio e não insiste | integration | P0 |
+| TC-REC-005 | RPT não persiste após F5 | Regrava divergentes; se persistir, alerta manual | e2e real | P0 |
+
+## 6. Fichas e dashboards (core/fichas + scripts)
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-FIC-001 | PDF de ficha com layout iSeduc | Extrai T1/T2/T3, MT, RPT, MTF e situação | integration | P0 |
+| TC-FIC-002 | PDF de turma com aluno em branco/sem nota | Representa `None` corretamente | unit | P1 |
+| TC-FIC-003 | Consolidação JSON/HTML | Gera `rendimento_consolidado.json` e `rendimento_situacao.html` | integration | P0 |
+| TC-FIC-004 | Atualização após mudança de nota | Relatório reflete o novo valor | integration | P1 |
+
+## 7. Jobs e infraestrutura
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-JOB-001 | Job em subprocesso | Status transita `queued → running → done` | integration | P0 |
+| TC-JOB-002 | Timeout/crash do worker | Status `failed`, log preservado, retomada possível | integration | P0 |
+| TC-JOB-003 | Log com credenciais | Nunca expõe senha | unit | P0 |
+| TC-JOB-004 | Migração Alembic em banco vazio | Cria schema; downgrade/upgrade ok | integration | P1 |
+
+## 8. Bootloader e workspaces
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-BOT-001 | Geração do id do workspace (ano + INEP/entidade + RA) | Id estável e seguro para diretório | unit | P0 |
+| TC-BOT-002 | Normalização de turma/disciplinas/alunos | Deduplica RA/disciplinas e ordena | unit | P0 |
+| TC-BOT-003 | Salvar/listar/carregar/remover workspace | JSON atômico em `workspaces/<id>/workspace.json` | unit | P0 |
+| TC-BOT-004 | Estação zerada | Mostra estado vazio e botão de conectar | e2e | P0 |
+| TC-BOT-005 | Login manual no portal (janela visível) | Robô detecta login, seleciona perfil e continua | e2e real | P0 |
+| TC-BOT-006 | Escola com 2 turmas | Coleta disciplinas de cada turma e alunos (RA + nome) | e2e real | P0 |
+| TC-BOT-007 | Professor com 2 escolas | Cria 2 workspaces separados | e2e real | P0 |
+| TC-BOT-008 | Janela fechada/timeout no login | Status `erro`, log claro, UI não trava | integração | P1 |
+
+## 9. Regressão e exceções
+
+- Todo bug corrigido ganha um caso de regressão com ID próprio.
+- Casos de exceção devem simular portal lento, seletor ausente, sessão expirada,
+  arquivo ausente e payload corrompido.

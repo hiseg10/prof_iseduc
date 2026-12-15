@@ -1,0 +1,30 @@
+# TEST_REPORT.md — Relatório de execuções
+
+## Modelo de registro
+
+```
+### <data> — <issue/teste>
+- **Escopo:** unit / integration / e2e / manual
+- **Comando:** <comando executado>
+- **Resultado:** PASSOU | FALHOU | PARCIAL
+- **Resumo:** X passed, Y failed, Z skipped
+- **Evidências:** caminho das screenshots/logs (sem dados sensíveis)
+- **Observações:** falhas, limitações ou próximos passos
+```
+
+## Histórico
+
+### 2026-12-15 — IS-001 (scaffold e documentação)
+- **Escopo:** estruturação (sem testes automatizados ainda)
+- **Resultado:** PASSOU (verificação estrutural manual)
+- **Resumo:** diretórios, pacotes Python e documentação criados; nenhum código de produção ou teste executado.
+- **Evidências:** `README.md`, `ARCHITECTURE.md`, `AGENTS.md`, `ISSUES.md`, `TESTING.md`, `TEST_CASES.md`.
+- **Observações:** próximo passo é IS-002 (persistência) e IS-004 (sessão Playwright), com os primeiros testes unitários em `core/`.
+
+### 2026-12-15 — IS-017 (bootloader + workspaces)
+- **Escopo:** unit (workspaces) + verificação de sintaxe/importação; pendente E2E real com login manual
+- **Comando:** `.\.venv\Scripts\python.exe -m pytest tests/unit -q` (ou Python do ambiente de desenvolvimento)
+- **Resultado:** PARCIAL
+- **Resumo:** `tests/unit/test_workspaces.py` cobre id por escola/ano/professor, normalização de disciplinas/alunos e persistência JSON; o fluxo Playwright foi validado em execução real de coleta (login programático de validação): 1 escola, 2 turmas, 11 disciplinas e 18/20 alunos. Falta testar o botão do Streamlit com login manual e salvar screenshots em `tests/screenshots/IS-017/`.
+- **Evidências:** log de validação `%TEMP%/opencode/test_bootloader_real.out`, `workspaces/<id>/workspace.json` (não versionado), `artifacts/logs/bootloader_*.log`, `app/bootloader.py`.
+- **Observações:** `_esperar` foi ajustado para usar `page.wait_for_timeout` (o `time.sleep` bloqueava a atualização de frames do Playwright). O bootloader usa Chrome instalado (`channel="chrome"`) com fallback para Chromium; portal pode oscilar — prever retry/timeout no E2E.
