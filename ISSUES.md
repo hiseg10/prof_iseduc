@@ -34,6 +34,7 @@ status.
 | IS-017 | Bootloader inicial (Playwright/Streamlit) + workspaces por escola/ano/professor | 🟡 | 2026-12-15 |
 | IS-018 | Pacote de Cadastros: exportação no prof_iseduc + importação/exportação no SysAva (admin + CLI) | 🟢 | 2026-12-15 |
 | IS-019 | Launcher Windows automatizado: detecta/instala Python 3.11 (winget ou instalador oficial), cria .venv e instala dependências | 🟢 | 2026-12-15 |
+| IS-020 | Estação: telas de Aulas e Notas (coleta Playwright + visualização) e backup de final de ano (.zip com manifesto) | 🟢 | 2026-12-15 |
 
 ---
 
@@ -138,3 +139,18 @@ máquina sem Python 3.11, com detecção e instalação automática do Python 3.
 
 ### Pendência
 - [ ] Testar em máquina limpa sem Python 3.11 (instalação via winget/instalador).
+
+---
+
+## IS-020 — Telas de Aulas/Notas e Backup de final de ano 🟢
+
+### Implementação
+- [x] `app/estacao.py` (porta 8522): navegação Aulas / Notas / Backup + `run_estacao.bat`
+- [x] `portal/coleta.py` + `jobs/portal_coleta.py`: coleta Playwright de registros de aulas e notas do portal (login manual, subprocesso, status/log)
+- [x] `persistence/workspace_data.py`: snapshots por workspace (`dados/aulas_registradas.json`, `dados/notas_portal.json`)
+- [x] `core/backup.py`: backup `.zip` de final de ano por workspace ou todos, com `manifest.json`, excluindo segredos
+- [x] Testes unitários de armazenamento e backup (`tests/unit/test_estacao_backup.py`)
+
+### Validação
+- `pytest tests/unit -q` → 9 passed (unitários).
+- Falta validar visualmente no Streamlit e a coleta real de notas/aulas (portal estava indisponível no teste).

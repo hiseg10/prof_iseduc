@@ -43,3 +43,9 @@
 - **Resultado:** PASSOU (neste PC)
 - **Resumo:** detectou Python 3.11 em `C:\Local\apps\Python\3.11.9\python.exe`, validou `.venv`, instalou dependências do requirements e detectou Google Chrome; nenhum app foi iniciado (`-NoRun`).
 - **Observações:** falta testar em máquina limpa sem Python 3.11 para validar winget/instalador oficial.
+
+### 2026-12-15 — IS-020 (telas Aulas/Notas + backup)
+- **Escopo:** unit (9 passed) + compilação + validação do setup PowerShell (`-NoRun`)
+- **Resultado:** PARCIAL
+- **Resumo:** armazenamento de aulas/notas e geração de backup testados em `tests/unit/test_estacao_backup.py`; `scripts/setup_windows.ps1 -App estacao -NoRun` passou; app Streamlit ainda não validado visualmente e a coleta real no portal não foi executada (portal indisponível/timeout no momento do teste).
+- **Evidências:** `app/estacao.py`, `portal/coleta.py`, `jobs/portal_coleta.py`, `core/backup.py`, `tests/unit/test_estacao_backup.py`.

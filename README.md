@@ -66,6 +66,14 @@ tests/          Unitários, integração, E2E, fixtures, screenshots e relatóri
 - **CLI SysAva:** `python scripts/importar_cadastros_prof_iseduc.py --file cadastros.zip` (dry-run) e `--apply` para gravar.
 - O pacote contém `cadastros.json`, `manifest.json` e CSVs (escola, professor, turmas, disciplinas, alunos, matrículas), sem notas nem credenciais.
 
+## Estação de trabalho (Aulas, Notas e Backup)
+
+Execute `run_estacao.bat` (porta 8522; usa o mesmo `.venv`/setup automático):
+
+- **Aulas:** botão para coletar os registros de aulas no portal iSeduc (janela de login manual), filtros por turma/disciplina/status e visualização dos registros salvos em `workspaces/<id>/dados/aulas_registradas.json`.
+- **Notas:** seleção de turma/disciplina/trimestre, botão para coletar as notas no portal e visualização da tabela coletada (`workspaces/<id>/dados/notas_portal.json`).
+- **Backup:** gera `.zip` de final de ano em `backups/` com todos os workspaces (ou um selecionado), manifesto e dados coletados, sem segredos; também permite baixar o arquivo.
+
 ## Configuração local (Windows)
 
 O jeito recomendado em qualquer máquina Windows é usar os atalhos `.bat`, que

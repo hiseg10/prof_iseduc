@@ -21,7 +21,7 @@ Não pergunta antes de instalar o Python 3.11.
 Apenas prepara o ambiente e sai (para testes/diagnóstico).
 #>
 param(
-    [ValidateSet("bootloader", "cadastros")]
+    [ValidateSet("bootloader", "cadastros", "estacao")]
     [string]$App = "bootloader",
     [switch]$AutoInstall,
     [switch]$NoRun
@@ -264,6 +264,10 @@ if ($App -eq "cadastros") {
     $target = "app\cadastros.py"
     $port = 8521
     $titulo = "prof_iseduc - Cadastros"
+} elseif ($App -eq "estacao") {
+    $target = "app\estacao.py"
+    $port = 8522
+    $titulo = "prof_iseduc - Estacao do Professor"
 } else {
     $target = "app\bootloader.py"
     $port = 8520

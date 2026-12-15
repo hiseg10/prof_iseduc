@@ -110,6 +110,16 @@
 | TC-CAD-007 | Exportar cadastros atuais do SysAva | Gera `.zip` no mesmo schema | integração | P1 |
 | TC-CAD-008 | Admin: upload/prévia/aplicar | Fluxo funciona e exibe log | e2e/manual | P1 |
 
+## 8.2 Estação: Aulas, Notas e Backup
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-EST-001 | Salvar/carregar aulas coletadas | JSON por workspace preserva registros e metadata | unit | P0 |
+| TC-EST-002 | Salvar/consultar notas por turma/disciplina/trimestre | Snapshot correto em `notas_portal.json` | unit | P0 |
+| TC-EST-003 | Coletar registros de aulas no portal | Login manual, lê tabela e salva por workspace | e2e real | P0 |
+| TC-EST-004 | Coletar notas no portal | Seleciona turma/disciplina/trimestre e lê NM/MT | e2e real | P0 |
+| TC-EST-005 | Backup de final de ano | Gera zip com manifesto/workspace/dados e sem `.env` | unit | P0 |
+
 ## 9. Regressão e exceções
 
 - Todo bug corrigido ganha um caso de regressão com ID próprio.

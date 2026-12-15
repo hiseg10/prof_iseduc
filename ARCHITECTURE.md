@@ -158,6 +158,16 @@ class PortalISeduc(Protocol):
 3. Campo `disabled` → registra bloqueio (ex.: aprovado/sem NM) sem forçar.
 4. Salva, recarrega e confere RPT/MTF; divergência é reportada.
 
+### 4.4.1 Coleta de aulas/notas e backup anual (estação)
+
+- `app/estacao.py` (porta 8522) reúne as telas **Aulas**, **Notas** e **Backup**.
+- `jobs/portal_coleta.py` roda a coleta em subprocesso; `portal/coleta.py` usa Playwright
+  (login manual) para ler `Registro de aulas` e a tabela de `Notas` do trimestre.
+- Dados coletados por workspace em `workspaces/<id>/dados/aulas_registradas.json` e
+  `notas_portal.json` (`persistence/workspace_data.py`).
+- `core/backup.py` gera `backups/backup_prof_iseduc_<timestamp>.zip` com manifesto,
+  workspaces e dados coletados (exclui `.env`/credenciais).
+
 ### 4.4 Raspagem e fichas
 
 1. Worker percorre cards e salva registros de aula (status inclusos).
