@@ -120,6 +120,51 @@
 | TC-EST-004 | Coletar notas no portal | Seleciona turma/disciplina/trimestre e lê NM/MT | e2e real | P0 |
 | TC-EST-005 | Backup de final de ano | Gera zip com manifesto/workspace/dados e sem `.env` | unit | P0 |
 
+## 8.3 Login multi-professor e workspaces
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-AUTH-001 | Criar primeiro usuário local | Vira admin; senha com PBKDF2/salt | unit | P0 |
+| TC-AUTH-002 | Criar segundo professor | Login individual; lista oculta hash/salt | unit | P0 |
+| TC-AUTH-003 | Autenticação correta/errada/usuário inexistente | Retorna usuário ou None | unit | P0 |
+| TC-AUTH-004 | Professor vê apenas workspaces do seu RA/nome | Admin vê todos; professor vê os seus | unit/manual | P0 |
+| TC-AUTH-005 | Trocar workspace ativo na barra lateral | Conteúdo de Aulas/Notas/Backup muda para o workspace | manual | P0 |
+| TC-AUTH-006 | Coleta com login do portal de outro professor (RA diferente) | Bloqueada com aviso | integração | P0 |
+| TC-AUTH-007 | Sair / trocar professor | Limpa sessão e volta ao login | manual | P1 |
+
+## 8.4 Credenciais Windows e sessão persistente
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-CRED-001 | Salvar credenciais no Windows (keyring) | Credencial gravada/recuperada e removida; sem arquivo texto | unit/manual | P0 |
+| TC-CRED-002 | Fallback DPAPI quando keyring indisponível | Arquivo cifrado por usuário Windows; leitura/remoção | integração | P1 |
+| TC-CRED-003 | Sessão Playwright salva por professor | storage_state criado/reutilizado/removido | unit | P0 |
+| TC-CRED-004 | Coleta com sessão válida | Não pede login; coleta normalmente | e2e real | P0 |
+| TC-CRED-005 | Credenciais salvas inválidas/expiradas | Fallback para login manual na janela | integração | P1 |
+| TC-CRED-006 | Limpar credenciais/sessão na Estação | Status volta a “não salvo” | manual | P1 |
+
+## 8.5 Dashboard e planejamento
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-DASH-001 | Adicionar plano de aula | Plano salvo com status pendente e id único | unit | P0 |
+| TC-DASH-002 | Plano duplicado (turma/disciplina/número) | Rejeitado com erro claro | unit | P0 |
+| TC-DASH-003 | Alterar status e remover plano | Atualiza/remove no JSON do workspace | unit | P0 |
+| TC-DASH-004 | Consolidação de aulas | Confirma contagem de confirmadas/aguardando/excluídas/prontas/pendentes/faltantes | unit | P0 |
+| TC-DASH-005 | Aba Aulas/Notas com dados coletados | Exibe métricas, filtros e tabelas | manual | P1 |
+| TC-DASH-006 | Aba Planejamento na UI | Formulário, filtros, status e remoção funcionam | manual | P1 |
+| TC-DASH-007 | Aba Backup | Gera zip e permite download | manual | P1 |
+
+## 8.6 Horário semanal
+
+| ID | Cenário | Esperado | Tipo | Prioridade |
+|---|---|---|---|---|
+| TC-HOR-001 | Derivar horário de registros confirmados | Agrupa por turma/disciplina/dia/horário e conta ocorrências; ignora aguardando/excluídas | unit | P0 |
+| TC-HOR-002 | Sugerir horário por turma/disciplina/dia | Retorna horários do horário semanal | unit | P0 |
+| TC-HOR-003 | Salvar/carregar `horario_semanal.json` | Persistência por workspace | unit | P0 |
+| TC-HOR-004 | Coleta de aulas atualiza horário | Horário semanal gerado ao final da coleta | integração | P1 |
+| TC-HOR-005 | Planejamento com horário sugerido | Formulário mostra selectbox com sugestões e permite digitar outro | manual | P1 |
+
 ## 9. Regressão e exceções
 
 - Todo bug corrigido ganha um caso de regressão com ID próprio.

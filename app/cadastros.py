@@ -13,20 +13,23 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from core import cadastros as cad  # noqa: E402
 from persistence import workspaces as ws_store  # noqa: E402
+from app import auth_ui  # noqa: E402
 
 st.set_page_config(page_title="prof_iseduc · Cadastros", page_icon="📦", layout="wide")
+user = auth_ui.garantir_login()
 st.title("Cadastros · Importar / Exportar")
 st.caption(
     "Exporte os cadastros extraídos do iSeduc (escola, turmas, disciplinas e alunos) "
     "para importar no SysAva, ou importe um pacote de cadastros para um workspace."
 )
 
-workspaces = ws_store.listar_workspaces()
+user, ws_sel = auth_ui.sidebar_usuario_e_workspace()
+workspaces = auth_ui.workspaces_do_usuario(user)
 tab_exp, tab_imp = st.tabs(["⬆️ Exportar para SysAva", "⬇️ Importar pacote"])
 
 with tab_exp:
     if not workspaces:
-        st.info("Nenhum workspace criado. Rode o bootloader primeiro.")
+        st.info("Nenhum workspace vinculado a este professor. Rode o bootloader primeiro.")
     else:
         opcoes = {f"{w.get('nome') or w.get('id')}": w for w in workspaces}
         chave = st.selectbox("Workspace", list(opcoes.keys()), key="cad_exp_ws")

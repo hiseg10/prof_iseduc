@@ -44,6 +44,21 @@ workspaces/     Um diretório/json por escola-ano-professor (ignorado no Git)
 tests/          Unitários, integração, E2E, fixtures, screenshots e relatórios
 ```
 
+## Menu principal (passo a passo)
+
+Execute **`prof_iseduc.bat`** (ou o alias `prof_seduc.bat`). Ele abre um menu de apresentação com:
+
+1. **Passo 1 — Bootloader inicial** (`http://localhost:8520`): login no iSeduc, coleta professor/escola/turmas/disciplinas/alunos, workspace e conta local.
+2. **Passo 2 — Estação de Trabalho** (`http://localhost:8522`): Aulas (coleta registros no portal), Notas (coleta simples/lote) e Backup.
+3. **Passo 3 — Dashboard** (`http://localhost:8523`): abas Aulas, Notas, Planejamento, Consolidação e Backup.
+4. **Passo 4 — Cadastros** (`http://localhost:8521`): exportar/importar cadastros com o SysAva.
+5. Verificar/preparar ambiente (Python 3.11, `.venv`, dependências).
+6. Abrir os links dos serviços (mostra ONLINE/parado por porta).
+7. Ver workspaces e professores cadastrados.
+0. Sair.
+
+O menu também inicia cada serviço em uma nova janela (via `scripts\setup_windows.ps1`), reaproveitando Python 3.11/ambiente já configurado.
+
 ## Bootloader inicial (estação zerada)
 
 1. Execute `run_bootloader.bat` (cria `.venv`/instala dependências na primeira vez) ou:
@@ -59,6 +74,16 @@ tests/          Unitários, integração, E2E, fixtures, screenshots e relatóri
 > Se o professor trabalhar em duas escolas ou for transferido no meio do ano,
 > cada escola/ano gera um workspace próprio (não mistura dados).
 
+## Dashboard (visão consolidada)
+
+Execute `run_dashboard.bat` (porta 8523) para a página com abas:
+
+- **📚 Aulas:** métricas e filtros dos registros de aulas coletados no portal.
+- **📝 Notas:** resumo dos snapshots de notas por turma/disciplina/trimestre e visualização da tabela.
+- **🗓️ Planejamento:** cadastro/edição de planos de aula para registro no portal (`pendente`, `pronto`, `registrado`), com fila, filtros e troca de status. Quando o **horário semanal** já foi derivado das aulas coletadas (`workspaces/<id>/dados/horario_semanal.json`), o formulário sugere os horários da turma/disciplina para o dia da semana escolhido.
+- **📊 Consolidação:** carga × registradas × prontas × pendentes × faltantes por turma/disciplina, avanço e gráfico.
+- **💾 Backup:** geração/download do backup de final de ano dos workspaces do professor.
+
 ## Cadastros (importar / exportar com o SysAva)
 
 - **prof_iseduc:** execute `run_cadastros.bat` (ou `streamlit run app\cadastros.py --server.port 8521`) para baixar o pacote `.zip` de cadastros do workspace ou importar um pacote para um workspace.
@@ -70,8 +95,13 @@ tests/          Unitários, integração, E2E, fixtures, screenshots e relatóri
 
 Execute `run_estacao.bat` (porta 8522; usa o mesmo `.venv`/setup automático):
 
+- **Login local / múltiplos professores:** a Estação e a tela de Cadastros pedem login com **usuário e senha locais individuais** (PBKDF2 com salt em `data/usuarios.json`). O primeiro acesso cria a conta do professor (administrador); o administrador pode cadastrar outros professores na barra lateral. Cada professor vê e transita apenas pelos **workspaces vinculados ao seu RA/nome**; a barra lateral permite trocar de workspace ativo e “Sair / trocar professor”.
+- **Bootloader:** ao finalizar a coleta, oferece criar a conta local individual do professor encontrado no portal (nome/RA preenchidos), para depois entrar na Estação.
+- **Coleta no portal:** ao coletar aulas/notas, o login manual no iSeduc precisa ser do mesmo professor (RA) do workspace ativo; login de outro professor é bloqueado com aviso.
+- **Credenciais e sessão do portal (Windows):** na barra lateral da Estação, em “Credenciais / sessão do portal”, o professor pode salvar/remover suas credenciais do iSeduc no **Windows Credential Manager** (`keyring`; fallback DPAPI do Windows) e limpar a sessão salva. A sessão do Playwright (`storage_state`) é salva automaticamente após o login e reutilizada nas coletas; se expirar, o robô usa as credenciais salvas no Windows ou cai para login manual.
+
 - **Aulas:** botão para coletar os registros de aulas no portal iSeduc (janela de login manual), filtros por turma/disciplina/status e visualização dos registros salvos em `workspaces/<id>/dados/aulas_registradas.json`.
-- **Notas:** seleção de turma/disciplina/trimestre, botão para coletar as notas no portal e visualização da tabela coletada (`workspaces/<id>/dados/notas_portal.json`).
+- **Notas:** seleção de turma (ou **Todas as turmas**), disciplina (ou **Todas as disciplinas**) e trimestre (ou **Todos os trimestres**), botão para coletar as notas no portal numa única sessão de login e visualização das tabelas coletadas (`workspaces/<id>/dados/notas_portal.json`). Use “Todas as disciplinas” + “Todos os trimestres” para o backup completo de notas.
 - **Backup:** gera `.zip` de final de ano em `backups/` com todos os workspaces (ou um selecionado), manifesto e dados coletados, sem segredos; também permite baixar o arquivo.
 
 ## Configuração local (Windows)

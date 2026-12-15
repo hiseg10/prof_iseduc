@@ -35,6 +35,12 @@ status.
 | IS-018 | Pacote de Cadastros: exportação no prof_iseduc + importação/exportação no SysAva (admin + CLI) | 🟢 | 2026-12-15 |
 | IS-019 | Launcher Windows automatizado: detecta/instala Python 3.11 (winget ou instalador oficial), cria .venv e instala dependências | 🟢 | 2026-12-15 |
 | IS-020 | Estação: telas de Aulas e Notas (coleta Playwright + visualização) e backup de final de ano (.zip com manifesto) | 🟢 | 2026-12-15 |
+| IS-021 | Notas: coleta em lote de todas as turmas/disciplinas e todos os trimestres numa única sessão (backup completo) | 🟢 | 2026-12-15 |
+| IS-022 | Login local multi-professor (credenciais individuais), vínculo workspace↔professor, troca de professor/workspace e bloqueio de login do portal de outro professor | 🟢 | 2026-12-15 |
+| IS-023 | Credenciais do portal no Windows: keyring (Credential Manager) + fallback DPAPI + sessão persistente Playwright (storage_state) | 🟢 | 2026-12-15 |
+| IS-024 | Dashboard com abas Aulas, Notas, Planejamento de aulas para registro, Consolidação de aulas e Backup | 🟢 | 2026-12-15 |
+| IS-025 | Menu principal `prof_iseduc.bat`/`prof_seduc.bat` com apresentação, passo a passo e links dos serviços | 🟢 | 2026-12-15 |
+| IS-026 | Horário semanal derivado das aulas coletadas + sugestão automática de horário no planejamento | 🟢 | 2026-12-15 |
 
 ---
 
@@ -154,3 +160,91 @@ máquina sem Python 3.11, com detecção e instalação automática do Python 3.
 ### Validação
 - `pytest tests/unit -q` → 9 passed (unitários).
 - Falta validar visualmente no Streamlit e a coleta real de notas/aulas (portal estava indisponível no teste).
+
+---
+
+## IS-021 — Coleta de notas em lote (todas as disciplinas/trimestres) 🟢
+
+### Implementação
+- [x] `portal/coleta.py`: `executar_coleta_notas_lote(workspace, turma="", disciplina="", trimestres=[1,2,3])` — uma sessão de login, percorre turmas/disciplinas/trimestres e salva cada snapshot; falhas por item não interrompem o lote.
+- [x] `jobs/portal_coleta.py`: `--trimestres 1,2,3`, turma/disciplina vazias = todas.
+- [x] `app/estacao.py` → Notas: opções **Todas as turmas**, **Todas as disciplinas**, **Todos os trimestres (1, 2, 3)** + resumo das coletas salvas e seleção para visualizar.
+- [x] Backup anual já inclui `dados/notas_portal.json` automaticamente.
+
+### Validação
+- `py_compile` OK; `pytest tests/unit -q` → 9 passed. Coleta real no portal pendente de validação visual/execução quando o portal estiver acessível.
+
+---
+
+## IS-022 — Login local multi-professor e trânsito entre workspaces 🟢
+
+### Implementação
+- [x] `persistence/usuarios.py`: contas locais individuais (PBKDF2-HMAC-SHA256 + salt), criar/autenticar/alterar senha/listar; `data/usuarios.json` fora do Git.
+- [x] `app/auth_ui.py`: tela de primeiro acesso/login, logout, cadastro de outro professor (admin), filtro de workspaces por RA/nome e seletor de workspace ativo.
+- [x] `app/estacao.py`: exige login; workspace ativo na barra lateral; Aulas/Notas/Backup usam o workspace logado; backup restrito aos workspaces do professor.
+- [x] `app/cadastros.py`: exige login e lista apenas workspaces do professor.
+- [x] `app/bootloader.py`: após coletar, oferece criar a conta local individual do professor (primeiro usuário = admin).
+- [x] `portal/coleta.py`: bloqueia coleta se o RA logado no portal não for o professor do workspace.
+- [x] Testes `tests/unit/test_usuarios.py` (múltiplos professores, senha errada, duplicado, troca/remoção).
+
+### Validação
+- `py_compile` OK; `pytest tests/unit -q` → 10 passed. Falta validação visual no Streamlit com troca de professor/workspace.
+
+---
+
+## IS-023 — Credenciais no Windows + sessão persistente do portal 🟢
+
+### Implementação
+- [x] `persistence/cofre.py`: salva usuário/senha do portal no Windows Credential Manager via `keyring` (serviço `prof_iseduc`, chave `portal:<RA>`); fallback DPAPI (`ConvertFrom-SecureString`) em `data/cofre_dpapi/`; resumo/remoção.
+- [x] `persistence/sessoes.py`: salva/valida/remove `storage_state` do Playwright por professor em `data/sessoes_portal/` (fora do Git).
+- [x] `portal/bootloader.py`: `_abrir_browser` aceita `storage_state`; `_aguardar_login_manual` auto-preenche credenciais salvas e mantém fallback manual; bootloader salva a sessão após login/coleta.
+- [x] `portal/coleta.py`: coletas de aulas/notas usam sessão salva + credenciais do Windows automaticamente; continuam validando RA do workspace.
+- [x] `app/estacao.py`: barra lateral “Credenciais / sessão do portal” para salvar no Windows, esquecer credenciais ou limpar sessão.
+- [x] `keyring` adicionado ao requirements/pyproject; `.gitignore` ignora `data/*.json`, `data/sessoes_portal/`, `data/cofre_dpapi/` e `backups/`.
+- [x] Testes `tests/unit/test_cofre_sessoes.py`; teste real de salvar/ler/remover no Windows Credential Manager (`keyring` WinVault).
+
+### Validação
+- `pytest tests/unit -q` → 12 passed; `keyring` WinVault gravou/leu/removeu credencial de teste. Falta validar visualmente no Streamlit e a coleta real com sessão/credenciais salvas.
+
+---
+
+## IS-024 — Dashboard: Aulas, Notas, Planejamento, Consolidação e Backup 🟢
+
+### Implementação
+- [x] `app/dashboard.py` + `run_dashboard.bat` (porta 8523; `setup_windows.ps1 -App dashboard`)
+- [x] `persistence/planejamento.py`: CRUD de planos por workspace (`pendente`, `pronto`, `registrado`), unicidade turma/disciplina/número da aula
+- [x] `core/consolidacao.py`: consolidação carga × registradas/aguardando/excluídas × prontas/pendentes × faltantes e percentual
+- [x] Aba **Aulas** (métricas, situação, filtros e tabela), **Notas** (resumo e tabela por snapshot), **Planejamento** (formulário, filtros, alterar status/remover), **Consolidação** (métricas, tabela e gráfico), **Backup**
+- [x] Reaproveita login local, workspace ativo e credenciais/sessão do portal
+- [x] Testes `tests/unit/test_dashboard_planejamento.py`
+
+### Validação
+- `py_compile` OK; `pytest tests/unit -q` → 14 passed; `setup_windows.ps1 -App dashboard -NoRun` OK. Falta validação visual no Streamlit.
+
+---
+
+## IS-025 — Menu principal passo a passo 🟢
+
+### Implementação
+- [x] `scripts/menu_principal.ps1`: apresentação, resumo de workspaces/professores, status ONLINE/parado por porta e opções 1–7/0
+- [x] `prof_iseduc.bat` e alias `prof_seduc.bat` chamando o menu
+- [x] Passos na ordem: Bootloader → Estação → Dashboard → Cadastros; extras: preparar ambiente, abrir links e ver cadastros
+- [x] Inicia cada serviço em nova janela reutilizando `scripts/setup_windows.ps1`
+
+### Validação
+- Parser PowerShell OK; menu renderizado e opções 0/7 testadas; serviços verificados por porta.
+
+---
+
+## IS-026 — Horário semanal derivado das aulas coletadas 🟢
+
+### Implementação
+- [x] `core/horario.py`: deriva dia da semana × horário × disciplina por turma a partir dos registros confirmados; `sugerir_horarios()` filtra por turma/disciplina/dia.
+- [x] `persistence/workspace_data.py`: salva/carrega `dados/horario_semanal.json`.
+- [x] `portal/coleta.py`: ao final da coleta de aulas, monta e salva o horário semanal automaticamente.
+- [x] `app/dashboard.py` → Planejamento: expander com o horário semanal e selectbox de horário sugerido conforme turma/disciplina/data (com fallback para digitar manualmente).
+- [x] Testes `tests/unit/test_horario.py`.
+
+### Validação
+- `py_compile` OK; `pytest tests/unit -q` → 16 passed.
+- Próxima evolução (quando existir a tela de registro de aula): na primeira abertura de “Adicionar aula”, ler as opções do campo **Horário Planejado** do portal para montar o horário mesmo sem registros históricos.

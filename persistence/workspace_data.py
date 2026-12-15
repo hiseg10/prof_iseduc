@@ -98,13 +98,27 @@ def obter_notas_portal(workspace_id: str, turma_codigo: str, disciplina: str,
     return carregar_notas_portal(workspace_id).get(chave)
 
 
+def salvar_horario_semanal(workspace_id: str, dados: dict[str, Any]) -> dict[str, Any]:
+    payload = dict(dados or {})
+    payload.setdefault("gerado_em", _agora())
+    _gravar_json(dados_dir(workspace_id) / "horario_semanal.json", payload)
+    return payload
+
+
+def carregar_horario_semanal(workspace_id: str) -> dict[str, Any]:
+    return _ler_json(dados_dir(workspace_id) / "horario_semanal.json",
+                     {"gerado_em": "", "fonte": "", "itens": []})
+
+
 def listar_resumo_dados(workspace_id: str) -> dict[str, Any]:
     aulas = carregar_aulas_registradas(workspace_id)
     notas = carregar_notas_portal(workspace_id)
+    horario = carregar_horario_semanal(workspace_id)
     return {
         "aulas_coletadas": aulas.get("total", len(aulas.get("registros") or [])),
         "aulas_coletado_em": aulas.get("coletado_em") or "",
         "notas_coletas": len(notas),
+        "horario_itens": len(horario.get("itens") or []),
     }
 
 

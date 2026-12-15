@@ -22,6 +22,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from core import paths  # noqa: E402
 from persistence import workspaces as ws_store  # noqa: E402
+from persistence import usuarios as user_store  # noqa: E402
 
 paths.garantir_dirs()
 
@@ -93,6 +94,53 @@ def _render_workspace(doc: dict) -> None:
                     st.info("Nenhum aluno coletado para esta turma.")
 
 
+def _acesso_local_do_workspace(workspace: dict) -> None:
+    """Cria a conta local individual do professor desse workspace (se ainda não existir)."""
+    import re
+    import streamlit as _st
+    prof = workspace.get("professor") or {}
+    nome = str(prof.get("nome") or "").strip()
+    ra = str(prof.get("ra") or "").strip()
+    if not nome:
+        return
+    existentes = user_store.listar_usuarios()
+    usuario_existente = next(
+        (u for u in existentes
+         if (ra and str(u.get("ra") or "") == ra)
+         or str(u.get("nome") or "").strip().upper() == nome.upper()),
+        None,
+    )
+    if usuario_existente:
+        _st.caption(
+            f"Conta local deste professor já existe: "
+            f"`{usuario_existente.get('username')}` ({usuario_existente.get('nome')})."
+        )
+        return
+    default_user = ra.lower() if ra else re.sub(r"[^a-z0-9]+", ".", nome.lower()).strip(".")
+    with _st.expander("🔐 Criar acesso local individual deste professor", expanded=True):
+        _st.caption(
+            "Crie o usuário e senha locais deste professor para entrar na Estação "
+            "(`run_estacao.bat`) e alternar entre os workspaces dele."
+        )
+        with _st.form(f"form_acesso_local_{default_user}"):
+            u_nome = _st.text_input("Nome", value=nome, key="boot_local_nome")
+            u_user = _st.text_input("Usuário local", value=default_user, key="boot_local_user")
+            u_ra = _st.text_input("RA", value=ra, key="boot_local_ra")
+            u_senha = _st.text_input("Senha local", type="password", key="boot_local_senha")
+            u_senha2 = _st.text_input("Confirmar senha", type="password", key="boot_local_senha2")
+            criar = _st.form_submit_button("Criar conta local", type="primary")
+        if criar:
+            try:
+                if u_senha != u_senha2:
+                    raise ValueError("As senhas não conferem.")
+                role = "admin" if not existentes else "professor"
+                user = user_store.criar_usuario(u_user, u_nome, u_ra, u_senha, role=role)
+                _st.success(f"Conta local criada: {user.get('username')} ({user.get('role')}).")
+                _st.rerun()
+            except Exception as exc:  # noqa: BLE001
+                _st.error(str(exc))
+
+
 def main() -> None:
     st.title("prof_iseduc · Estação do Professor")
     st.caption(
@@ -152,6 +200,7 @@ def main() -> None:
         return
     for doc in workspaces:
         _render_workspace(doc)
+    _acesso_local_do_workspace(workspaces[0])
 
 
 if __name__ == "__main__":

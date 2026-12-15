@@ -37,7 +37,8 @@ def _somar_zip_dir(zf: zipfile.ZipFile, base: Path, prefixo: str,
     return arquivos
 
 
-def gerar_backup(workspace_id: str | None = None, *, salvar_em_disco: bool = True) -> dict[str, Any]:
+def gerar_backup(workspace_id: str | None = None, *, workspace_ids: list[str] | None = None,
+                 salvar_em_disco: bool = True) -> dict[str, Any]:
     """Gera zip de backup de um workspace (ou de todos, se None).
 
     Retorna {nome, caminho, bytes, manifesto}.
@@ -47,6 +48,10 @@ def gerar_backup(workspace_id: str | None = None, *, salvar_em_disco: bool = Tru
         if not ws:
             raise ValueError(f"Workspace não encontrado: {workspace_id}")
         workspaces = [ws]
+    elif workspace_ids:
+        workspaces = [w for w in (ws_store.carregar_workspace(i) for i in workspace_ids) if w]
+        if not workspaces:
+            raise ValueError("Nenhum workspace válido para incluir no backup.")
     else:
         workspaces = ws_store.listar_workspaces()
         if not workspaces:

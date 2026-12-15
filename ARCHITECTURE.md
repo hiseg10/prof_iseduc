@@ -168,6 +168,13 @@ class PortalISeduc(Protocol):
 - `core/backup.py` gera `backups/backup_prof_iseduc_<timestamp>.zip` com manifesto,
   workspaces e dados coletados (exclui `.env`/credenciais).
 
+### 4.4.2 Dashboard e planejamento de aulas
+
+- `app/dashboard.py` (porta 8523) reúne abas **Aulas**, **Notas**, **Planejamento**, **Consolidação** e **Backup**.
+- `persistence/planejamento.py`: fila de planos por workspace (`workspaces/<id>/dados/planejamento.json`) com status `pendente`/`pronto`/`registrado`, inclusão, troca de status e remoção.
+- `core/consolidacao.py`: calcula carga × registradas (confirmadas/aguardando/excluídas) × prontas/pendentes × faltantes por turma/disciplina.
+- O dashboard usa o login local, o workspace ativo e as credenciais/sessão do portal (mesma barra lateral da Estação).
+
 ### 4.4 Raspagem e fichas
 
 1. Worker percorre cards e salva registros de aula (status inclusos).

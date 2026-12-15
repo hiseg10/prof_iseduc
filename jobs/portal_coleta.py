@@ -31,6 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--turma-codigo", default="")
     parser.add_argument("--disciplina", default="")
     parser.add_argument("--trimestre", type=int, default=1)
+    parser.add_argument("--trimestres", default="")
     parser.add_argument("--run-id", default=datetime.now().strftime("%Y%m%d_%H%M%S"))
     parser.add_argument("--status-file", default=str(paths.DATA_DIR / "coleta_status.json"))
     parser.add_argument("--log-file", default="")
@@ -82,11 +83,13 @@ def main(argv: list[str] | None = None) -> int:
             resultado = executar_coleta_aulas(
                 args.workspace_id, log=on_log, timeout_login=args.timeout_login)
         else:
-            if not args.turma_codigo or not args.disciplina:
-                raise ValueError("Informe turma e disciplina para coletar notas.")
-            from portal.coleta import executar_coleta_notas
-            resultado = executar_coleta_notas(
-                args.workspace_id, args.turma_codigo, args.disciplina, args.trimestre,
+            from portal.coleta import executar_coleta_notas_lote
+            if args.trimestres:
+                trims = [int(x.strip()) for x in args.trimestres.split(",") if x.strip()]
+            else:
+                trims = [int(args.trimestre)]
+            resultado = executar_coleta_notas_lote(
+                args.workspace_id, args.turma_codigo, args.disciplina, trims,
                 log=on_log, timeout_login=args.timeout_login)
         status.update({
             "estado": "concluido", "mensagem": "Coleta concluída.",

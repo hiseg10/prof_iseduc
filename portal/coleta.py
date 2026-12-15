@@ -63,9 +63,20 @@ def _frame_listagem_com_cards(page, timeout_s: float = 60.0):
     return B._esperar(_procura, timeout_s=timeout_s, descricao="listagem de turmas com cards", page=page)
 
 
-def _entrar_no_workspace(page, log: LogFn, workspace: dict[str, Any]) -> None:
-    headers = B._aguardar_login_manual(page, log, 600)
+def _entrar_no_workspace(page, log: LogFn, workspace: dict[str, Any],
+                         credenciais: dict[str, Any] | None = None) -> None:
+    headers = B._aguardar_login_manual(page, log, 600, credenciais=credenciais)
     log(f"Login: {headers.get('nome') or 'professor'} | ano letivo {headers.get('ano_letivo')}")
+    # Credenciais individuais: o login do portal precisa ser do professor do workspace.
+    prof_ws = workspace.get("professor") or {}
+    ra_ws = str(prof_ws.get("ra") or "").strip()
+    ra_login = str(headers.get("ra") or "").strip()
+    if ra_ws and ra_login and ra_ws != ra_login:
+        raise RuntimeError(
+            f"Login do portal é de {headers.get('nome') or 'outro professor'} (RA {ra_login}), "
+            f"mas o workspace pertence a {prof_ws.get('nome') or 'outro professor'} (RA {ra_ws}). "
+            "Use as credenciais individuais do professor deste workspace."
+        )
     escola = workspace.get("escola") or {}
     B._clicar_abrir_escola(page, escola, log)
     B._frame_listagem(page)
@@ -232,8 +243,18 @@ def executar_coleta_aulas(workspace_id: str, *, log: LogFn | None = None,
     pw = B._session_playwright()
     browser = context = None
     try:
-        browser, context, page = B._abrir_browser(pw, log)
-        _entrar_no_workspace(page, log, workspace)
+        from persistence import cofre as cofre_mod
+        from persistence import sessoes as sessoes_mod
+        chave_prof = sessoes_mod.chave_para_workspace(workspace)
+        credenciais = cofre_mod.obter_credenciais(chave_prof)
+        storage = (str(sessoes_mod.caminho_sessao(chave_prof))
+                   if sessoes_mod.existe_sessao(chave_prof) else None)
+        browser, context, page = B._abrir_browser(pw, log, storage_state=storage)
+        _entrar_no_workspace(page, log, workspace, credenciais=credenciais)
+        try:
+            sessoes_mod.salvar_sessao(context, chave_prof)
+        except Exception:
+            pass
         frame = _frame_listagem_com_cards(page)
         cards = _listar_cards(frame)
         alvos = []
@@ -283,6 +304,13 @@ def executar_coleta_aulas(workspace_id: str, *, log: LogFn | None = None,
             "cards": len(alvos),
         }
         salvo = wdata.salvar_aulas_registradas(workspace_id, registros, meta)
+        try:
+            from core import horario as horario_mod
+            horario = horario_mod.derivar_horario_semanal(workspace, registros)
+            wdata.salvar_horario_semanal(workspace_id, horario)
+            log(f"Horário semanal atualizado: {len(horario.get('itens') or [])} combinação(ões) dia/horário/disciplina.")
+        except Exception as exc:  # noqa: BLE001
+            log(f"Aviso ao montar horário semanal: {str(exc)[:120]}")
         log(f"Coleta de aulas concluída: {len(registros)} registro(s).")
         return {"ok": True, "total": len(registros), "coletado_em": salvo.get("coletado_em")}
     finally:
@@ -385,39 +413,116 @@ def _ler_notas_trimestre(page, trimestre: int, log: LogFn) -> dict[str, Any]:
     return dados
 
 
-def executar_coleta_notas(workspace_id: str, turma_codigo: str, disciplina: str,
-                          trimestre: int, *, log: LogFn | None = None,
-                          timeout_login: int = 600) -> dict[str, Any]:
+def executar_coleta_notas_lote(workspace_id: str, turma_codigo: str = "",
+                               disciplina: str = "",
+                               trimestres: list[int] | tuple[int, ...] = (1, 2, 3),
+                               *, log: LogFn | None = None,
+                               timeout_login: int = 600) -> dict[str, Any]:
+    """Coleta notas de várias disciplinas/trimestres/turmas numa única sessão.
+
+    `turma_codigo` vazio ou 'TODAS' percorre todas as turmas do workspace;
+    `disciplina` vazia ou 'TODAS' percorre todas as disciplinas da turma.
+    """
     log = log or _log_none
     workspace = ws_store.carregar_workspace(workspace_id)
     if not workspace:
         raise ValueError(f"Workspace não encontrado: {workspace_id}")
-    trimestre = int(trimestre)
-    if trimestre not in TRIMS:
-        raise ValueError("Trimestre deve ser 1, 2 ou 3.")
+    trims = []
+    for t in trimestres or []:
+        try:
+            ti = int(t)
+        except (TypeError, ValueError):
+            continue
+        if ti in TRIMS and ti not in trims:
+            trims.append(ti)
+    if not trims:
+        raise ValueError("Informe ao menos um trimestre válido (1, 2 ou 3).")
+
+    turmas_ws = [t for t in (workspace.get("turmas") or []) if t.get("codigo")]
+    alvo_turma = str(turma_codigo or "").strip()
+    todas_turmas = (not alvo_turma) or alvo_turma.upper() in ("TODAS", "TODOS", "*")
+    if todas_turmas:
+        turmas_alvo = turmas_ws
+    else:
+        turmas_alvo = [t for t in turmas_ws if str(t.get("codigo")) == alvo_turma]
+    if not turmas_alvo:
+        raise ValueError(f"Turma não encontrada no workspace: {turma_codigo}")
+
+    alvo_disc = str(disciplina or "").strip()
+    todas_disc = (not alvo_disc) or alvo_disc.upper() in ("TODAS", "TODOS", "*")
+    log(f"Coleta de notas em lote: {len(turmas_alvo)} turma(s), trimestres {trims}.")
     pw = B._session_playwright()
     browser = context = None
+    coletados: list[dict[str, Any]] = []
+    falhas: list[dict[str, str]] = []
     try:
-        browser, context, page = B._abrir_browser(pw, log)
-        _entrar_no_workspace(page, log, workspace)
-        frame = _frame_listagem_com_cards(page)
-        card = _achar_card(frame, str(turma_codigo), disciplina)
-        if card is None:
-            raise RuntimeError(f"Card não encontrado: turma {turma_codigo} / {disciplina}")
-        log(f"Abrindo Notas: {turma_codigo} | {disciplina} | {TRIMS[trimestre]}")
-        card.locator("li").filter(has_text=re.compile("Notas", re.I)).first.click(timeout=10_000)
-        page.wait_for_timeout(2500)
-        # aguarda tela de notas (abas de trimestre)
+        from persistence import cofre as cofre_mod
+        from persistence import sessoes as sessoes_mod
+        chave_prof = sessoes_mod.chave_para_workspace(workspace)
+        credenciais = cofre_mod.obter_credenciais(chave_prof)
+        storage = (str(sessoes_mod.caminho_sessao(chave_prof))
+                   if sessoes_mod.existe_sessao(chave_prof) else None)
+        browser, context, page = B._abrir_browser(pw, log, storage_state=storage)
+        _entrar_no_workspace(page, log, workspace, credenciais=credenciais)
         try:
-            page.locator("md-tab-item").first.wait_for(state="visible", timeout=60_000)
+            sessoes_mod.salvar_sessao(context, chave_prof)
         except Exception:
             pass
-        dados = _ler_notas_trimestre(page, trimestre, log)
-        salvo = wdata.salvar_notas_portal(workspace_id, str(turma_codigo), disciplina,
-                                          trimestre, dados)
-        log(f"Coleta de notas concluída: {len(dados.get('rows') or [])} aluno(s).")
-        return {"ok": True, "alunos": len(dados.get("rows") or []),
-                "coletado_em": salvo.get("coletado_em")}
+        frame = _frame_listagem_com_cards(page)
+        cards_disponiveis = _listar_cards(frame)
+        for turma in turmas_alvo:
+            code = str(turma.get("codigo"))
+            disc_ws = [str(d) for d in (turma.get("disciplinas") or []) if d]
+            disc_alvo = disc_ws if todas_disc else [alvo_disc]
+            for disc in disc_alvo:
+                # Confere se o card existe no portal (nome normalizado; se não, tenta pelo card real)
+                card_portal = next(
+                    (c for c in cards_disponiveis
+                     if c["codigo"] == code and _norm(c["disciplina"]) == _norm(disc)),
+                    None,
+                )
+                if card_portal is None:
+                    log(f"[{code}] Disciplina não encontrada nos cards do portal: {disc}; pulando.")
+                    falhas.append({"turma": code, "disciplina": disc, "erro": "card não encontrado"})
+                    continue
+                titulo = f"{code} | {disc}"
+                log(f"===== {titulo} =====")
+                try:
+                    frame = _frame_listagem_com_cards(page)
+                    card = _achar_card(frame, code, card_portal["disciplina"])
+                    if card is None:
+                        raise RuntimeError("card não localizado no retorno à listagem")
+                    card.locator("li").filter(has_text=re.compile("Notas", re.I)).first.click(timeout=10_000)
+                    page.wait_for_timeout(2500)
+                    try:
+                        page.locator("md-tab-item").first.wait_for(state="visible", timeout=60_000)
+                    except Exception:
+                        pass
+                    for tri in trims:
+                        try:
+                            dados = _ler_notas_trimestre(page, tri, log)
+                            salvo = wdata.salvar_notas_portal(workspace_id, code, disc, tri, dados)
+                            n = len(dados.get("rows") or [])
+                            coletados.append({
+                                "turma_codigo": code, "disciplina": disc,
+                                "trimestre": tri, "alunos": n,
+                                "coletado_em": salvo.get("coletado_em"),
+                            })
+                            log(f"  {TRIMS[tri]}: {n} aluno(s) salvo(s).")
+                        except Exception as exc_tri:  # noqa: BLE001
+                            log(f"  Erro em {TRIMS[tri]}: {str(exc_tri)[:140]}")
+                            falhas.append({"turma": code, "disciplina": disc,
+                                           "trimestre": str(tri), "erro": str(exc_tri)[:140]})
+                except Exception as exc_disc:  # noqa: BLE001
+                    log(f"  Falha em {titulo}: {str(exc_disc)[:140]}")
+                    falhas.append({"turma": code, "disciplina": disc, "erro": str(exc_disc)[:140]})
+                try:
+                    _voltar_para_cards(page, log)
+                except Exception as exc_volta:  # noqa: BLE001
+                    log(f"  Aviso ao voltar para listagem: {str(exc_volta)[:120]}")
+        log(f"Coleta em lote concluída: {len(coletados)} snapshot(s), {len(falhas)} falha(s).")
+        return {"ok": not falhas or bool(coletados), "coletados": coletados,
+                "falhas": falhas, "total_snapshots": len(coletados)}
     finally:
         try:
             if context is not None:
@@ -433,3 +538,17 @@ def executar_coleta_notas(workspace_id: str, turma_codigo: str, disciplina: str,
             pw.stop()
         except Exception:
             pass
+
+
+def executar_coleta_notas(workspace_id: str, turma_codigo: str, disciplina: str,
+                          trimestre: int, *, log: LogFn | None = None,
+                          timeout_login: int = 600) -> dict[str, Any]:
+    """Compatibilidade: coleta uma turma/disciplina/trimestre específico."""
+    res = executar_coleta_notas_lote(
+        workspace_id, turma_codigo, disciplina, [int(trimestre)],
+        log=log, timeout_login=timeout_login)
+    coletados = res.get("coletados") or []
+    primeiro = coletados[0] if coletados else {}
+    return {"ok": res.get("ok"), "alunos": primeiro.get("alunos", 0),
+            "coletado_em": primeiro.get("coletado_em"),
+            "coletados": coletados, "falhas": res.get("falhas") or []}

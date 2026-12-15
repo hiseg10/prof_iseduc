@@ -49,3 +49,43 @@
 - **Resultado:** PARCIAL
 - **Resumo:** armazenamento de aulas/notas e geração de backup testados em `tests/unit/test_estacao_backup.py`; `scripts/setup_windows.ps1 -App estacao -NoRun` passou; app Streamlit ainda não validado visualmente e a coleta real no portal não foi executada (portal indisponível/timeout no momento do teste).
 - **Evidências:** `app/estacao.py`, `portal/coleta.py`, `jobs/portal_coleta.py`, `core/backup.py`, `tests/unit/test_estacao_backup.py`.
+
+### 2026-12-15 — IS-021 (coleta de notas em lote)
+- **Escopo:** compilação + unitários
+- **Resultado:** PARCIAL
+- **Resumo:** `py_compile` OK e `pytest tests/unit -q` → 9 passed; implementadas opções “Todas as turmas”, “Todas as disciplinas” e “Todos os trimestres” na tela Notas, com coleta numa única sessão do portal e resumo das coletas salvas.
+- **Observações:** falta validar a coleta real de todas as disciplinas/trimestres no portal.
+
+### 2026-12-15 — IS-022 (login multi-professor / workspaces)
+- **Escopo:** unit + compilação
+- **Resultado:** PASSOU (unitários), pendente validação visual
+- **Resumo:** `pytest tests/unit -q` → 10 passed; criados usuários locais com senha PBKDF2, autenticação, cadastro de segundo professor, seleção de workspace por professor, troca de usuário/workspace e bloqueio de coleta quando o RA logado no portal difere do professor do workspace.
+- **Evidências:** `persistence/usuarios.py`, `app/auth_ui.py`, `tests/unit/test_usuarios.py`, telas `app/estacao.py`/`app/cadastros.py`/`app/bootloader.py`.
+- **Observações:** falta validar no Streamlit (login/logout e troca de workspace) e coleta real.
+
+### 2026-12-15 — IS-023 (credenciais Windows + sessão persistente)
+- **Escopo:** unit + teste real do cofre
+- **Resultado:** PASSOU (cofre/sessão), pendente validação visual/coleta real
+- **Resumo:** `pytest tests/unit -q` → 12 passed; `keyring` WinVault salvou/leu/removeu credencial de teste; implementados `persistence/cofre.py` (keyring + fallback DPAPI), `persistence/sessoes.py` (storage_state), uso automático nas coletas e seção na barra lateral da Estação.
+- **Evidências:** `persistence/cofre.py`, `persistence/sessoes.py`, `tests/unit/test_cofre_sessoes.py`; teste manual do keyring (removido após o teste).
+- **Observações:** falta validar o fluxo no Streamlit e uma coleta real usando sessão salva/credenciais.
+
+### 2026-12-15 — IS-024 (dashboard com abas e planejamento)
+- **Escopo:** unit + compilação + setup PowerShell
+- **Resultado:** PARCIAL
+- **Resumo:** `pytest tests/unit -q` → 14 passed; `setup_windows.ps1 -App dashboard -NoRun` OK; implementadas abas Aulas, Notas, Planejamento (CRUD de planos), Consolidação (carga/registradas/faltantes) e Backup.
+- **Evidências:** `app/dashboard.py`, `persistence/planejamento.py`, `core/consolidacao.py`, `tests/unit/test_dashboard_planejamento.py`.
+- **Observações:** falta validação visual no Streamlit.
+
+### 2026-12-15 — IS-025 (menu principal)
+- **Escopo:** shell/PowerShell
+- **Resultado:** PASSOU (renderização e opções sem efeito colateral)
+- **Resumo:** menu principal renderiza apresentação, status de portas e passo a passo; opções 7 (listar cadastros) e 0 (sair) testadas.
+- **Evidências:** `scripts/menu_principal.ps1`, `prof_iseduc.bat`, `prof_seduc.bat`.
+- **Observações:** iniciar cada serviço abrindo janela/browser requer teste visual no Windows do professor.
+
+### 2026-12-15 — IS-026 (horário semanal e sugestão no planejamento)
+- **Escopo:** unit + compilação
+- **Resultado:** PASSOU (unitários)
+- **Resumo:** `pytest tests/unit -q` → 16 passed; derivado horário semanal dos registros confirmados (ignorando aguardando/excluídas) e integração de sugestão de horário no formulário de planejamento.
+- **Evidências:** `core/horario.py`, `tests/unit/test_horario.py`, `persistence/workspace_data.py`, `portal/coleta.py`, `app/dashboard.py`.

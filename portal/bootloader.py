@@ -39,8 +39,11 @@ def _session_playwright():
     return sync_playwright().start()
 
 
-def _abrir_browser(pw, log: LogFn):
-    """Abre o navegador visível; prefere o Chrome instalado no PC."""
+def _abrir_browser(pw, log: LogFn, storage_state: str | None = None):
+    """Abre o navegador visível; prefere o Chrome instalado no PC.
+
+    Se `storage_state` existir, reaproveita cookies/sessão salvos do portal.
+    """
     tentativas = [
         dict(headless=False, channel="chrome", args=["--start-maximized"]),
         dict(headless=False, args=["--start-maximized"]),
@@ -49,10 +52,14 @@ def _abrir_browser(pw, log: LogFn):
     for kwargs in tentativas:
         try:
             browser = pw.chromium.launch(**kwargs)
-            context = browser.new_context(no_viewport=True)
+            ctx_kwargs = {"no_viewport": True}
+            if storage_state and Path(storage_state).exists():
+                ctx_kwargs["storage_state"] = str(storage_state)
+            context = browser.new_context(**ctx_kwargs)
             page = context.new_page()
             page.set_default_timeout(60_000)
-            log(f"Navegador aberto ({'Chrome' if kwargs.get('channel') else 'Chromium'}).")
+            log(f"Navegador aberto ({'Chrome' if kwargs.get('channel') else 'Chromium'})"
+                + (" com sessão salva." if ctx_kwargs.get("storage_state") else "."))
             return browser, context, page
         except Exception as exc:  # noqa: BLE001
             ultimo_erro = exc
@@ -116,17 +123,35 @@ def _parse_cabecalho_professor(page) -> dict[str, Any]:
     return {"nome": nome, "perfil": perfil, "ra": ra, "ano_letivo": ano}
 
 
-def _aguardar_login_manual(page, log: LogFn, timeout_login: int) -> dict[str, Any]:
-    """Abre o login e espera o professor entrar; seleciona o perfil automaticamente."""
+def _aguardar_login_manual(page, log: LogFn, timeout_login: int,
+                           credenciais: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Abre o login e espera o professor entrar; usa credenciais salvas se houver."""
     log("Aguardando o professor fazer login no portal (janela do navegador)...")
     page.goto(URL_PORTAL, wait_until="domcontentloaded", timeout=60_000)
 
     fim = time.time() + max(30, int(timeout_login))
     perfil_clicado = False
     avisou_perfil = False
+    tentou_credenciais = False
     while time.time() < fim:
         if page.is_closed():
             raise RuntimeError("A janela do portal foi fechada antes do login terminar.")
+        # Se há credenciais salvas no Windows e a tela de login apareceu, tenta entrar.
+        if credenciais and not tentou_credenciais and not perfil_clicado:
+            try:
+                inp_user = page.locator("#username")
+                inp_pass = page.locator("#password")
+                if inp_user.count() > 0 and inp_pass.count() > 0 and inp_user.first.is_visible():
+                    log("Usando credenciais salvas no Windows para entrar no portal...")
+                    inp_user.first.fill(str(credenciais.get("username") or ""))
+                    inp_pass.first.fill(str(credenciais.get("password") or ""))
+                    page.locator('button[ng-click="logar(login)"]').first.click(timeout=5000)
+                    tentou_credenciais = True
+                    page.wait_for_timeout(3000)
+                    continue
+            except Exception as exc:  # noqa: BLE001
+                log(f"Aviso ao usar credenciais salvas: {str(exc)[:120]}")
+                tentou_credenciais = True
         try:
             perfis = page.locator('a.collection-item[ng-click="selecionarPerfil(perfil)"]')
             n_perfis = perfis.count()
@@ -492,6 +517,12 @@ def executar_bootloader(*, log: LogFn | None = None, timeout_login: int = 600,
         if not professor["nome"]:
             raise RuntimeError("Não foi possível ler o nome do professor no portal.")
         log(f"Professor(a): {professor['nome']} (RA {professor['ra']}) | Ano letivo: {ano_letivo}")
+        try:
+            from persistence import sessoes as _sessoes
+            if _sessoes.salvar_sessao(context, professor["ra"] or professor["nome"]):
+                log("Sessão do portal salva para reutilização.")
+        except Exception:
+            pass
 
         escolas = _coletar_escolas(page, log)
         if not escolas:
@@ -524,6 +555,11 @@ def executar_bootloader(*, log: LogFn | None = None, timeout_login: int = 600,
                 log(f"Workspace salvo: {ws_id}")
             criados.append(doc)
         log(f"Coleta concluída: {len(criados)} workspace(s).")
+        try:
+            from persistence import sessoes as _sessoes
+            _sessoes.salvar_sessao(context, professor["ra"] or professor["nome"])
+        except Exception:
+            pass
         return {
             "ok": True,
             "professor": professor,
