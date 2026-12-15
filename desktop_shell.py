@@ -78,6 +78,7 @@ def _iniciar_streamlit(porta: int):
         "--server.headless", "true",
         "--browser.gatherUsageStats", "false",
         "--server.fileWatcherType", "none",
+        "--global.developmentMode", "false",
     ]
     if getattr(sys, "frozen", False):
         cmd = [sys.executable, "--streamlit-server", *comuns]
