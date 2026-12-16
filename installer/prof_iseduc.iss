@@ -1,5 +1,5 @@
 #define MyAppName "prof_iseduc"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "prof_iseduc"
 #define MyAppExeName "prof_iseduc.exe"
 
@@ -15,6 +15,8 @@ DisableProgramGroupPage=no
 PrivilegesRequired=lowest
 OutputDir=..\dist
 OutputBaseFilename=prof_iseduc_setup
+SetupIconFile=..\assets\prof_iseduc.ico
+UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern

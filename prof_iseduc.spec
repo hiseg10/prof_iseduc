@@ -16,7 +16,7 @@ binaries = []
 hiddenimports = []
 
 # Arquivos que o Streamlit executa/usa em tempo de execução e dados padrão dos PDFs
-for rel in ("app", "config"):
+for rel in ("app", "config", "assets"):
     caminho = os.path.join(ROOT, rel)
     if os.path.isdir(caminho):
         datas.append((caminho, rel))
@@ -63,6 +63,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="prof_iseduc",
+    icon=os.path.join(ROOT, "assets", "prof_iseduc.ico"),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

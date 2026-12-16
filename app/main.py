@@ -25,8 +25,19 @@ from persistence import workspace_data as wdata  # noqa: E402
 paths.garantir_dirs()
 
 try:
+    from PIL import Image as _PILImage
+    _icone_arq = paths.RESOURCES_DIR / "assets" / "prof_iseduc.png"
+    if _icone_arq.exists():
+        with _PILImage.open(_icone_arq) as _im:
+            _page_icon = _im.copy()
+    else:
+        _page_icon = "🎓"
+except Exception:
+    _page_icon = "🎓"
+
+try:
     st.set_page_config(page_title="prof_iseduc · Estação do Professor",
-                       page_icon="🎓", layout="wide")
+                       page_icon=_page_icon, layout="wide")
 except Exception:
     pass
 

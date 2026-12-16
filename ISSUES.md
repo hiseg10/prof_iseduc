@@ -48,6 +48,7 @@ status.
 | IS-031 | Planejamento: frequência/lista de faltas na aula individual (configurável em Configurações) + aba de planejamento trimestral imprimível com dados dos PDFs | 🟢 | 2026-12-15 |
 | IS-032 | Assistente virtual não invasivo (navegação, geração de planos, agenda) + Agenda de compromissos + tokens OpenAI/DeepSeek/Gemini em Configurações | 🟢 | 2026-12-15 |
 | IS-033 | Instalador Windows (Inno Setup) com escolha de pasta, atalhos Iniciar/Desktop e dados do professor em Documentos\prof_iseduc incl. troca SysAva | 🟢 | 2026-12-15 |
+| IS-034 | Ícone próprio inspirado no iSEDUC Escola (executável, setup, atalhos e favicon da página) | 🟢 | 2026-12-15 |
 
 ---
 
@@ -363,3 +364,16 @@ máquina sem Python 3.11, com detecção e instalação automática do Python 3.
 
 ### Validação
 - Build completo OK (PyInstaller + zip + Inno Setup); instalação silenciosa de teste criou `prof_iseduc.exe`, atalhos no Iniciar/Desktop e pastas em `Documentos\prof_iseduc`; executável instalado respondeu `--check` exit 0; desinstalação removeu programa e atalhos mantendo dados.
+
+---
+
+## IS-034 — Ícone próprio (iSEDUC Escola) 🟢
+
+### Implementação
+- [x] `scripts/gerar_icone.py`: gera `assets/prof_iseduc.png` (1024/512) e `assets/prof_iseduc.ico` multi-resolução (16–256 px) com fundo verde, livro azul/amarelo com estrela branca e textos “iSEDUC”/“Escola”.
+- [x] `prof_iseduc.spec`: `icon=assets/prof_iseduc.ico` no executável e `assets/` empacotado como data.
+- [x] `installer/prof_iseduc.iss`: `SetupIconFile` e `UninstallDisplayIcon` usando o ícone; atalhos herdam o ícone do executável.
+- [x] `app/main.py`: favicon da página Streamlit com `assets/prof_iseduc.png` (fallback emoji).
+
+### Validação
+- Ícone gerado e conferido visualmente; assets presentes; falta rebuild `prof_iseduc_setup.exe`/zip e conferir ícone nos atalhos.

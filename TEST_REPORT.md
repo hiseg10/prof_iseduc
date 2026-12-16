@@ -138,3 +138,10 @@
 - **Resumo:** `build_windows.ps1` gerou `dist\prof_iseduc_setup.exe` (Inno Setup 6.7.3) e zip; instalação silenciosa em pasta temporária criou atalho no Desktop e Menu Iniciar e diretórios em `Documentos\prof_iseduc`; `prof_iseduc.exe --check` do instalado → exit 0; desinstalação removeu binários e atalhos mantendo a pasta de dados.
 - **Evidências:** `installer/prof_iseduc.iss`, `core/paths.py`, `app/cadastros.py`, `core/backup.py`, `scripts/build_windows.ps1`, `dist/prof_iseduc_setup.exe`.
 - **Observações:** instalador não assinado (SmartScreen pode avisar).
+
+### 2026-12-15 — IS-034 (ícone próprio)
+- **Escopo:** geração de assets + build
+- **Resultado:** PASSOU (geração/inspeção visual)
+- **Resumo:** criado `scripts/gerar_icone.py`; gerados PNG 1024/512 e ICO multi-resolução; spec e Inno Setup configurados para usar o ícone; favicon da página Streamlit configurado.
+- **Evidências:** `scripts/gerar_icone.py`, `assets/prof_iseduc.ico`, `assets/prof_iseduc.png`, `prof_iseduc.spec`, `installer/prof_iseduc.iss`, `app/main.py`.
+- **Observações:** rebuild e conferência nos atalhos Windows pendentes.
