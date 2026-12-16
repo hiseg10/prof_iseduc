@@ -25,7 +25,10 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw "Testes falharam; build abortado." }
 }
 
-Write-Host "==> PyInstaller..."
+Write-Host "==> PyInstaller..." -ForegroundColor Cyan
+# Encerra instâncias abertas do build anterior para liberar dist\prof_iseduc
+Get-Process -Name prof_iseduc -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 700
 & $py -m PyInstaller --noconfirm --clean (Join-Path $Root "prof_iseduc.spec")
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller falhou." }
 
@@ -39,9 +42,21 @@ Write-Host ("==> Zip: {0}" -f $zip)
 
 $iss = Join-Path $Root "installer\prof_iseduc.iss"
 $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
-if ($iscc -and (Test-Path $iss)) {
-    Write-Host "==> Gerando instalador com Inno Setup..."
-    & $iscc.Source $iss
+$isccPath = if ($iscc) { $iscc.Source } else { $null }
+if (-not $isccPath) {
+    $candidatos = @(
+        (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe"),
+        (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"),
+        (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe")
+    )
+    $isccPath = $candidatos | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+}
+if ($isccPath -and (Test-Path $iss)) {
+    Write-Host "==> Gerando instalador com Inno Setup..." -ForegroundColor Cyan
+    & $isccPath $iss
+    if ($LASTEXITCODE -ne 0) { throw "Inno Setup falhou." }
+    $setup = Join-Path $Root "dist\prof_iseduc_setup.exe"
+    if (Test-Path $setup) { Write-Host ("==> Instalador: {0}" -f $setup) -ForegroundColor Green }
 } else {
     Write-Host "Inno Setup (iscc) nao encontrado; use o zip ou instale o Inno Setup para gerar o setup.exe." -ForegroundColor Yellow
 }

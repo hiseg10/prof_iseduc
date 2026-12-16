@@ -22,6 +22,7 @@ data/*.json
 data/ia_config.json
 data/agenda/
 data/planejamento_extraido/
+troca_sysava/
 data/sessoes_portal/
 data/cofre_dpapi/
 !data/.gitkeep

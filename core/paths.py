@@ -9,12 +9,31 @@ from pathlib import Path
 _SRC_ROOT = Path(__file__).resolve().parent.parent
 _FROZEN = bool(getattr(sys, "frozen", False))
 
+def _pasta_documentos() -> Path:
+    """Pasta Documentos do usuário (respeita redirecionamento do Windows)."""
+    if os.name == "nt":
+        try:
+            import winreg
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
+            ) as chave:
+                valor, _ = winreg.QueryValueEx(chave, "Personal")
+                if valor:
+                    caminho = Path(os.path.expandvars(str(valor)))
+                    if str(caminho):
+                        return caminho
+        except Exception:
+            pass
+    return Path.home() / "Documents"
+
+
 if _FROZEN:
     # Recursos empacotados pelo PyInstaller (app/, config/) ficam em sys._MEIPASS.
     APP_ROOT = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
-    # Dados graváveis do professor ficam persistentes fora da pasta temporária.
-    _base = os.environ.get("PROF_ISEDUC_HOME") or os.environ.get("LOCALAPPDATA") or str(Path.home())
-    PROJECT_ROOT = Path(_base) / "prof_iseduc"
+    # Dados graváveis do professor ficam em Documentos\prof_iseduc (ou override).
+    override = str(os.environ.get("PROF_ISEDUC_HOME") or "").strip()
+    PROJECT_ROOT = Path(override) if override else (_pasta_documentos() / "prof_iseduc")
 else:
     APP_ROOT = _SRC_ROOT
     PROJECT_ROOT = _SRC_ROOT
@@ -23,6 +42,8 @@ RESOURCES_DIR = APP_ROOT
 DATA_DIR = PROJECT_ROOT / "data"
 ARTIFACTS_DIR = PROJECT_ROOT / "artifacts"
 WORKSPACES_DIR = PROJECT_ROOT / "workspaces"
+BACKUPS_DIR = PROJECT_ROOT / "backups"
+TROCA_DIR = PROJECT_ROOT / "troca_sysava"
 LOGS_DIR = ARTIFACTS_DIR / "logs"
 
 STATUS_FILE = DATA_DIR / "bootloader_status.json"
@@ -30,7 +51,8 @@ STATUS_FILE = DATA_DIR / "bootloader_status.json"
 
 def garantir_dirs() -> None:
     """Cria os diretórios locais básicos caso não existam."""
-    for path in (DATA_DIR, ARTIFACTS_DIR, WORKSPACES_DIR, LOGS_DIR):
+    for path in (DATA_DIR, ARTIFACTS_DIR, WORKSPACES_DIR, BACKUPS_DIR,
+                 TROCA_DIR, LOGS_DIR):
         os.makedirs(path, exist_ok=True)
 
 

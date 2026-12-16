@@ -131,3 +131,10 @@
 - **Resumo:** guia de navegação local, parser de comandos de agenda, CRUD de compromissos, preferências/tokens via cofre (keyring/DPAPI), cliente OpenAI/DeepSeek/Gemini com mocks (payload/header corretos e Gemini sem token na URL), página Assistente com chat/gerador/agenda e página Agenda; `pytest tests/unit -q` → 30 passed; `AppTest` de Assistente, Agenda e Configurações sem exceções.
 - **Evidências:** `core/assistente.py`, `persistence/assistente.py`, `persistence/agenda.py`, `persistence/cofre.py`, `app/assistente.py`, `app/agenda.py`, `app/configuracoes.py`, `app/main.py`, `tests/unit/test_assistente.py`.
 - **Observações:** falta testar geração real com tokens OpenAI/DeepSeek/Gemini, validar visualmente o chat e o salvamento do plano gerado; falta commit.
+
+### 2026-12-15 — IS-033 (instalador Windows com pasta escolhida e dados em Documentos)
+- **Escopo:** build Windows + instalação/desinstalação silenciosa
+- **Resultado:** PASSOU
+- **Resumo:** `build_windows.ps1` gerou `dist\prof_iseduc_setup.exe` (Inno Setup 6.7.3) e zip; instalação silenciosa em pasta temporária criou atalho no Desktop e Menu Iniciar e diretórios em `Documentos\prof_iseduc`; `prof_iseduc.exe --check` do instalado → exit 0; desinstalação removeu binários e atalhos mantendo a pasta de dados.
+- **Evidências:** `installer/prof_iseduc.iss`, `core/paths.py`, `app/cadastros.py`, `core/backup.py`, `scripts/build_windows.ps1`, `dist/prof_iseduc_setup.exe`.
+- **Observações:** instalador não assinado (SmartScreen pode avisar).

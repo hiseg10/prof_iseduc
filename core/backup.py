@@ -14,7 +14,7 @@ from persistence import workspaces as ws_store
 
 
 def backups_dir() -> Path:
-    d = paths.PROJECT_ROOT / "backups"
+    d = paths.BACKUPS_DIR
     d.mkdir(parents=True, exist_ok=True)
     return d
 

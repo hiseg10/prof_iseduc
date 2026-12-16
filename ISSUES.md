@@ -47,6 +47,7 @@ status.
 | IS-030 | Calendário oficial SEDUC/PI 2026 pré-configurado + ementa de curso técnico integrado (componentes, séries, competências/habilidades/referências) | 🟢 | 2026-12-15 |
 | IS-031 | Planejamento: frequência/lista de faltas na aula individual (configurável em Configurações) + aba de planejamento trimestral imprimível com dados dos PDFs | 🟢 | 2026-12-15 |
 | IS-032 | Assistente virtual não invasivo (navegação, geração de planos, agenda) + Agenda de compromissos + tokens OpenAI/DeepSeek/Gemini em Configurações | 🟢 | 2026-12-15 |
+| IS-033 | Instalador Windows (Inno Setup) com escolha de pasta, atalhos Iniciar/Desktop e dados do professor em Documentos\prof_iseduc incl. troca SysAva | 🟢 | 2026-12-15 |
 
 ---
 
@@ -348,3 +349,17 @@ máquina sem Python 3.11, com detecção e instalação automática do Python 3.
 
 ### Validação
 - `py_compile` OK; `pytest tests/unit -q` → 30 passed; smoke `AppTest` de Assistente, Agenda e Configurações sem exceções. Chamadas HTTP OpenAI/Gemini testadas com mocks; falta testar com tokens reais e validar visualmente o chat/gerador.
+
+---
+
+## IS-033 — Instalador Windows com pasta escolhida, atalhos e dados em Documentos 🟢
+
+### Implementação
+- [x] `installer/prof_iseduc.iss`: wizard com página de escolha da pasta (`DisableDirPage=no`), tarefas de atalho no Menu Iniciar e Área de Trabalho, diretórios de dados em `{userdocs}\prof_iseduc` (`data`, `workspaces`, `backups`, `troca_sysava`, `artifacts`, `uninsneveruninstall`), versão 1.1.0.
+- [x] `core/paths.py`: no executável congelado, dados graváveis em `Documentos\prof_iseduc` (detecta Documentos redirecionado do Windows; `PROF_ISEDUC_HOME` sobrescreve para testes/portátil).
+- [x] `app/cadastros.py`: exportação salva pacote .zip em `Documentos\prof_iseduc\troca_sysava`; importação aceita arquivo da pasta de troca além do upload.
+- [x] `scripts/build_windows.ps1`: localiza `ISCC.exe` (PATH, `%LOCALAPPDATA%\Programs\Inno Setup 6`, Program Files), gera `dist\prof_iseduc_setup.exe`; encerra instâncias `prof_iseduc` antes do PyInstaller limpar `dist`.
+- [x] `core/backup.py` usa `paths.BACKUPS_DIR` (mesma pasta de dados em Documentos).
+
+### Validação
+- Build completo OK (PyInstaller + zip + Inno Setup); instalação silenciosa de teste criou `prof_iseduc.exe`, atalhos no Iniciar/Desktop e pastas em `Documentos\prof_iseduc`; executável instalado respondeu `--check` exit 0; desinstalação removeu programa e atalhos mantendo dados.
