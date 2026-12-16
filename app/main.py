@@ -17,7 +17,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from app import agenda, assistente, auth_ui, bootloader, cadastros, configuracoes, dashboard, estacao  # noqa: E402
+from app import agenda, assistente, auth_ui, bootloader, cadastros, configuracoes, dashboard, estacao, rendimentos  # noqa: E402
 from core import paths  # noqa: E402
 from persistence import planejamento as plan_mod  # noqa: E402
 from persistence import workspace_data as wdata  # noqa: E402
@@ -78,7 +78,7 @@ def page_inicio() -> None:
     passos = [
         ("1. 🚀 Bootloader", "Conecte ao portal iSeduc, colete professor/escola/turmas/disciplinas/alunos e crie a conta local do professor."),
         ("2. 📚 Aulas", "Na página Aulas, colete os registros de aula do portal; o horário semanal é derivado automaticamente."),
-        ("3. 📝 Notas", "Na página Notas, colete notas por turma/disciplina/trimestre (ou todas as disciplinas e todos os trimestres)."),
+        ("3. 📝 Notas", "Na página Notas, colete/atualize notas e recuperações (RPT); na página Rendimentos baixe as fichas e gere a página rendimento_situacao."),
         ("4. 🗓️ Planejamento", "Abas Aula individual (plano + frequência/lista de faltas) e Planejamento trimestral (calendário + ementas dos PDFs, pronto para imprimir)."),
         ("5. 📊 Consolidação", "Acompanhe carga × registradas × prontas × pendentes × faltantes por turma/disciplina."),
         ("6. 📦 Cadastros", "Exporte/importe cadastros entre prof_iseduc e SysAva (o SysAva pode começar zerado)."),
@@ -141,11 +141,16 @@ def page_agenda() -> None:
     agenda.render(user, ws)
 
 
+def page_rendimentos() -> None:
+    rendimentos.render(user, ws)
+
+
 paginas = [
     st.Page(page_inicio, title="Início", icon="🏠", default=True),
     st.Page(page_bootloader, title="Bootloader", icon="🚀"),
     st.Page(page_aulas, title="Aulas", icon="📚"),
     st.Page(page_notas, title="Notas", icon="📊"),
+    st.Page(page_rendimentos, title="Rendimentos", icon="📈"),
     st.Page(page_planejamento, title="Planejamento", icon="🗓️"),
     st.Page(page_consolidacao, title="Consolidação", icon="📈"),
     st.Page(page_assistente, title="Assistente", icon="🤖"),

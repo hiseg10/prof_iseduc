@@ -162,6 +162,26 @@ def atualizar_frequencia(workspace_id: str, plano_id: str,
     return alvo
 
 
+def marcar_registrado(workspace_id: str, plano_id: str,
+                      detalhe: str = "") -> dict[str, Any]:
+    """Marca o plano como registrado no portal (utilizado pelo job de registro)."""
+    planos = carregar_planos(workspace_id)
+    alvo = None
+    for p in planos:
+        if str(p.get("id")) == str(plano_id):
+            p["status"] = "registrado"
+            p["registrado_em"] = _agora()
+            p["atualizado_em"] = _agora()
+            if detalhe:
+                p["registro_detalhe"] = str(detalhe)[:500]
+            alvo = p
+            break
+    if alvo is None:
+        raise ValueError("Plano não encontrado.")
+    salvar_planos(workspace_id, planos)
+    return alvo
+
+
 def remover_plano(workspace_id: str, plano_id: str) -> bool:
     planos = carregar_planos(workspace_id)
     novos = [p for p in planos if str(p.get("id")) != str(plano_id)]

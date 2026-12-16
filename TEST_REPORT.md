@@ -145,3 +145,17 @@
 - **Resumo:** criado `scripts/gerar_icone.py`; gerados PNG 1024/512 e ICO multi-resolução; spec e Inno Setup configurados para usar o ícone; favicon da página Streamlit configurado.
 - **Evidências:** `scripts/gerar_icone.py`, `assets/prof_iseduc.ico`, `assets/prof_iseduc.png`, `prof_iseduc.spec`, `installer/prof_iseduc.iss`, `app/main.py`.
 - **Observações:** rebuild e conferência nos atalhos Windows pendentes.
+
+### 2026-12-15 — IS-035 (registro de aulas e notas no portal)
+- **Escopo:** unit + smoke UI (AppTest)
+- **Resultado:** PARCIAL (sem teste real no portal)
+- **Resumo:** seleção/validação de planos, matching de horário, payload/comparação de notas, caderno local e dry-runs de aulas/notas; `pytest tests/unit -q` → 35 passed; `AppTest` de Aulas/Notas sem exceções com botões de registro.
+- **Evidências:** `core/registro.py`, `portal/registro.py`, `jobs/portal_registro.py`, `persistence/notas_locais.py`, `app/estacao.py`, `tests/unit/test_registro_portal.py`.
+- **Observações:** seletores do portal foram adaptados dos robôs Selenium validados do SysAva; falta teste ponta a ponta no iSeduc real e rebuild do executável.
+
+### 2026-12-15 — IS-036 (fichas de rendimento, rendimento_situacao e recuperações)
+- **Escopo:** unit + smoke UI (AppTest)
+- **Resultado:** PARCIAL (sem teste real no portal)
+- **Resumo:** parser/geração da página rendimento_situacao com PDFs simulados, download de fichas implementado com captura da URL do relatório, caderno local de RPT e dry-run de recuperação (1RPT/2RPT/3RPT), página Rendimentos e aba Notas & Rendimentos no assistente; `pytest tests/unit -q` → 37 passed; `AppTest` de Rendimentos/Assistente/Notas sem exceções.
+- **Evidências:** `core/rendimentos.py`, `portal/fichas.py`, `jobs/portal_fichas.py`, `persistence/recuperacao.py`, `portal/registro.py`, `app/rendimentos.py`, `app/estacao.py`, `app/assistente.py`, `tests/unit/test_rendimentos.py`.
+- **Observações:** falta validar download real das fichas, extração com PDFs reais, lançamento de notas/RPT no portal e rebuild do executável.

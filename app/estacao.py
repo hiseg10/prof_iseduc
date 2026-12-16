@@ -22,11 +22,16 @@ from persistence import workspace_data as wdata  # noqa: E402
 from persistence import workspaces as ws_store  # noqa: E402
 from persistence import cofre as cofre_mod  # noqa: E402
 from persistence import sessoes as sessoes_mod  # noqa: E402
+from persistence import notas_locais as nl_mod  # noqa: E402
+from persistence import recuperacao as rec_mod  # noqa: E402
+from persistence import planejamento as plan_mod  # noqa: E402
 from app import auth_ui  # noqa: E402
 
 paths.garantir_dirs()
 STATUS_COLETA = paths.DATA_DIR / "coleta_status.json"
+STATUS_REGISTRO = paths.DATA_DIR / "registro_status.json"
 ESTADOS_ATIVOS = {"iniciando", "aguardando_login", "coletando"}
+ESTADOS_REGISTRO = {"iniciando", "aguardando_login", "registrando"}
 
 
 def _ler_status() -> dict:
@@ -102,6 +107,89 @@ def _coleta_em_andamento(workspace_id: str, tipo: str) -> bool:
         and status.get("workspace_id") == workspace_id
         and status.get("tipo") == tipo
     )
+
+
+def _ler_status_registro() -> dict:
+    try:
+        if STATUS_REGISTRO.exists():
+            return json.loads(STATUS_REGISTRO.read_text(encoding="utf-8"))
+    except Exception:
+        pass
+    return {}
+
+
+def _iniciar_registro(tipo: str, workspace_id: str, *, plano_ids: list[str] | None = None,
+                      turma_codigo: str = "", disciplina: str = "", trimestre: int = 1,
+                      alvos: list[str] | None = None, dry_run: bool = False) -> None:
+    run_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+    log_file = paths.LOGS_DIR / f"registro_{tipo}_{run_id}.log"
+    status = {
+        "run_id": run_id, "tipo": tipo, "workspace_id": workspace_id,
+        "estado": "iniciando", "mensagem": "Iniciando registro no portal...",
+        "iniciado_em": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "log_file": str(log_file), "resultado": None, "erro": None,
+    }
+    STATUS_REGISTRO.write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
+    modulo = "jobs.portal_registro"
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable, "--run-module", modulo, "--tipo", tipo, "--workspace-id", workspace_id]
+    else:
+        cmd = [sys.executable, "-m", modulo, "--tipo", tipo, "--workspace-id", workspace_id]
+    cmd += ["--run-id", run_id, "--status-file", str(STATUS_REGISTRO),
+            "--log-file", str(log_file)]
+    if tipo == "aulas":
+        if plano_ids:
+            cmd += ["--plano-ids", ",".join(str(x) for x in plano_ids)]
+    else:
+        cmd += ["--turma-codigo", turma_codigo, "--disciplina", disciplina,
+                "--trimestre", str(int(trimestre)),
+                "--alvos", ",".join(alvos or ["NM1", "NM2", "NM3"])]
+    if dry_run:
+        cmd.append("--dry-run")
+    kwargs = {"cwd": str(paths.PROJECT_ROOT)}
+    if sys.platform == "win32":
+        kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    subprocess.Popen(cmd, **kwargs)
+    st.session_state["registro_run_id"] = run_id
+
+
+def _mostrar_andamento_registro() -> None:
+    status = _ler_status_registro()
+    if not status:
+        return
+    run_id = st.session_state.get("registro_run_id")
+    if run_id and status.get("run_id") != run_id:
+        return
+    estado = status.get("estado")
+    if estado in ESTADOS_REGISTRO:
+        st.warning(f"Registro em andamento — {status.get('mensagem') or estado}")
+    elif estado == "concluido":
+        res = status.get("resultado") or {}
+        if res.get("ok"):
+            st.success(f"Registro concluído — {status.get('mensagem') or ''}")
+        else:
+            st.warning(f"Registro concluído com pendências — {status.get('mensagem') or ''}")
+        if status.get("tipo") == "aulas":
+            st.caption(f"Registradas: {len(res.get('registrados') or [])} · falhas: {len(res.get('falhas') or [])}")
+        else:
+            st.caption(
+                f"Alunos: {res.get('alunos_processados', 0)} · células: {res.get('celulas_digitadas', 0)} "
+                f"· divergências: {res.get('total_divergentes', 0)}"
+            )
+    elif estado == "erro":
+        st.error(f"Falha no registro: {status.get('erro') or status.get('mensagem')}")
+    log_file = Path(status.get("log_file") or "")
+    if log_file.exists():
+        linhas = log_file.read_text(encoding="utf-8", errors="replace").splitlines()
+        with st.expander("Log do registro", expanded=estado in ESTADOS_REGISTRO or estado == "erro"):
+            st.code("\n".join(linhas[-80:]) or "(sem log ainda)", language="text")
+
+
+def _registro_em_andamento(workspace_id: str, tipo: str) -> bool:
+    status = _ler_status_registro()
+    return bool(status and status.get("estado") in ESTADOS_REGISTRO
+                and status.get("workspace_id") == workspace_id
+                and status.get("tipo") == tipo)
 
 
 def _ws_ativo(ws: dict | None) -> dict | None:
@@ -181,6 +269,44 @@ def pagina_aulas(ws: dict | None):
         st.rerun()
     st.caption("Abre o portal e lê a tela 'Registro de aulas' de cada turma/disciplina do workspace. Se houver sessão/credenciais salvas no Windows, tenta entrar automaticamente; senão aguarda login manual.")
     _mostrar_andamento()
+    st.divider()
+    st.markdown("### 🗓️ Registrar planos de aula no portal")
+    planos_fila = plan_mod.carregar_planos(wid)
+    elegiveis = [p for p in planos_fila
+                 if str(p.get("status") or "").lower() in ("pronto", "pendente")]
+    if not elegiveis:
+        st.info(
+            "Nenhum plano pendente/pronto na fila. Cadastre em **Planejamento → Aula individual** "
+            "e marque como **Pronto** (ou use os planos pendentes)."
+        )
+    else:
+        st.caption(
+            "Os planos com status **Pronto** aparecem marcados por padrão. Pendentes também podem ser "
+            "selecionados. O registro preenche Tipo de Aula, Data, Horário, Conteúdo, Estratégia e a "
+            "lista de faltas, e marca o plano como **Registrado** ao concluir."
+        )
+        opcoes_pl = {}
+        for p in elegiveis:
+            faltas_n = len((p.get("frequencia") or {}).get("faltas") or [])
+            rotulo = (f"{p.get('id')} · {p.get('turma_codigo')} · {p.get('disciplina')} · "
+                      f"aula {p.get('numero_aula')} · {p.get('data_planejada')} {p.get('horario') or ''} "
+                      f"[{p.get('status')}] · faltas: {faltas_n}")
+            opcoes_pl[rotulo] = str(p.get("id"))
+        padrao_pl = [rot for rot, pid in opcoes_pl.items()
+                     if str(next((p.get("status") for p in elegiveis if str(p.get("id")) == pid), "")).lower() == "pronto"]
+        if not padrao_pl:
+            padrao_pl = list(opcoes_pl.keys())
+        sel_planos = st.multiselect("Planos para registrar no portal", list(opcoes_pl.keys()),
+                                    default=padrao_pl, key="est_aulas_reg_planos")
+        simular_aulas = st.checkbox("Simulação (não grava no portal)", key="est_aulas_reg_sim")
+        ativo_reg = _registro_em_andamento(wid, "aulas")
+        if st.button("Registrar planos selecionados no portal", type="primary",
+                     disabled=ativo_reg or cloud or not sel_planos, key="est_aulas_registrar"):
+            ids_sel = [opcoes_pl[x] for x in sel_planos]
+            _iniciar_registro("aulas", wid, plano_ids=ids_sel, dry_run=simular_aulas)
+            st.rerun()
+    _mostrar_andamento_registro()
+    st.divider()
     registros = dados.get("registros") or []
     if not registros:
         st.info("Nenhum registro de aula coletado ainda.")
@@ -254,6 +380,174 @@ def pagina_notas(ws: dict | None):
         "Use 'Todas as disciplinas' e 'Todos os trimestres' para o backup completo de notas."
     )
     _mostrar_andamento()
+    st.divider()
+    with st.expander("✍️ Lançar / atualizar notas no portal", expanded=False):
+        st.caption(
+            "Edite as notas (0 a 10) na tabela, salve localmente se quiser e use "
+            "**Registrar/atualizar notas no portal** para gravar as colunas NM1/NM2/NM3 no iSeduc. "
+            "Ao final o robô clica em Recalcular Média, recarrega a página e confere as notas."
+        )
+        map_edit = {f"{t.get('nome_portal')} ({t.get('codigo')})": t for t in turmas}
+        c_e1, c_e2, c_e3 = st.columns(3)
+        sel_te = c_e1.selectbox("Turma (lançamento)", list(map_edit.keys()), key="est_notas_edit_turma")
+        turma_e = map_edit[sel_te]
+        code_e = str(turma_e.get("codigo") or "")
+        discs_e = list(turma_e.get("disciplinas") or [])
+        if not discs_e:
+            st.info("Turma sem disciplinas.")
+        else:
+            sel_de = c_e2.selectbox("Disciplina (lançamento)", discs_e, key="est_notas_edit_disc")
+            tri_e = c_e3.selectbox("Trimestre (lançamento)", [1, 2, 3],
+                                   format_func=lambda x: f"{x}º trimestre",
+                                   key="est_notas_edit_tri")
+            cols_notas = ["NM1", "NM2", "NM3"]
+            local_notas = nl_mod.obter_notas_local(wid, code_e, sel_de, tri_e)
+            linhas_notas = []
+            if local_notas and local_notas.get("rows"):
+                for r in local_notas.get("rows") or []:
+                    vals = r.get("valores") or {}
+                    linhas_notas.append({
+                        "RA": str(r.get("ra") or ""), "Aluno": r.get("nome") or "",
+                        **{c: vals.get(c, "") for c in cols_notas},
+                    })
+            else:
+                snap_e = wdata.obter_notas_portal(wid, code_e, sel_de, tri_e)
+                snap_rows = ((snap_e or {}).get("dados") or {}).get("rows") or []
+                if snap_rows:
+                    for r in snap_rows:
+                        vals = r.get("valores") or {}
+                        linhas_notas.append({
+                            "RA": str(r.get("ra") or ""), "Aluno": r.get("nome") or "",
+                            **{c: vals.get(c, "") for c in cols_notas},
+                        })
+                else:
+                    for a in turma_e.get("alunos") or []:
+                        linhas_notas.append({
+                            "RA": str(a.get("ra") or ""), "Aluno": a.get("nome") or "",
+                            **{c: "" for c in cols_notas},
+                        })
+            df_notas = pd.DataFrame(linhas_notas, columns=["RA", "Aluno"] + cols_notas)
+            edit_notas = st.data_editor(
+                df_notas,
+                column_config={
+                    "RA": st.column_config.TextColumn(disabled=True),
+                    "Aluno": st.column_config.TextColumn(disabled=True),
+                    "NM1": st.column_config.TextColumn(help="Nota de 0 a 10"),
+                    "NM2": st.column_config.TextColumn(help="Nota de 0 a 10"),
+                    "NM3": st.column_config.TextColumn(help="Nota de 0 a 10"),
+                },
+                hide_index=True,
+                use_container_width=True,
+                key=f"est_notas_editor_{wid}_{code_e}_{sel_de}_{tri_e}",
+            )
+            ativo_reg_n = _registro_em_andamento(wid, "notas")
+
+            def _rows_para_salvar(df) -> list[dict]:
+                saida = []
+                for _, r in df.iterrows():
+                    ra = str(r.get("RA") or "").strip()
+                    if not ra:
+                        continue
+                    saida.append({
+                        "ra": ra, "nome": str(r.get("Aluno") or "").strip(),
+                        "valores": {c: ("" if pd.isna(r.get(c)) else str(r.get(c)).strip())
+                                    for c in cols_notas},
+                    })
+                return saida
+
+            b_e1, b_e2 = st.columns(2)
+            if b_e1.button("Salvar notas localmente", key="est_notas_salvar_local"):
+                rows_save = _rows_para_salvar(edit_notas)
+                nl_mod.salvar_notas_local(wid, code_e, sel_de, tri_e, rows_save, cols_notas)
+                st.success(f"{len(rows_save)} aluno(s) salvos no caderno local.")
+                st.rerun()
+            simular_notas = st.checkbox("Simulação (não grava no portal)", key="est_notas_reg_sim")
+            if b_e2.button("Registrar/atualizar notas no portal", type="primary",
+                           disabled=ativo_reg_n or cloud, key="est_notas_registrar"):
+                rows_save = _rows_para_salvar(edit_notas)
+                nl_mod.salvar_notas_local(wid, code_e, sel_de, tri_e, rows_save, cols_notas)
+                _iniciar_registro("notas", wid, turma_codigo=code_e, disciplina=sel_de,
+                                  trimestre=tri_e, alvos=cols_notas, dry_run=simular_notas)
+                st.rerun()
+
+    with st.expander("♻️ Lançar recuperação (RPT) no portal", expanded=False):
+        st.caption(
+            "Preencha a nota de recuperação do trimestre (coluna 1RPT/2RPT/3RPT na aba "
+            "**RESULTADO DO TRIMESTRE** do portal). O robô grava a RPT, recalcula a média, "
+            "recarrega a página e confere a nota relida."
+        )
+        map_rec = {f"{t.get('nome_portal')} ({t.get('codigo')})": t for t in turmas}
+        c_r1, c_r2, c_r3 = st.columns(3)
+        sel_tr = c_r1.selectbox("Turma (recuperação)", list(map_rec.keys()), key="est_rec_turma")
+        turma_r = map_rec[sel_tr]
+        code_r = str(turma_r.get("codigo") or "")
+        discs_r = list(turma_r.get("disciplinas") or [])
+        if not discs_r:
+            st.info("Turma sem disciplinas.")
+        else:
+            sel_dr = c_r2.selectbox("Disciplina (recuperação)", discs_r, key="est_rec_disc")
+            tri_r = c_r3.selectbox(
+                "Trimestre (recuperação)", [1, 2, 3],
+                format_func=lambda x: f"{x}º trimestre — {x}RPT", key="est_rec_tri")
+            local_rec = rec_mod.obter_recuperacao_local(wid, code_r, sel_dr, tri_r)
+            linhas_rec = []
+            if local_rec and local_rec.get("rows"):
+                for r in local_rec.get("rows") or []:
+                    linhas_rec.append({
+                        "RA": str(r.get("ra") or ""),
+                        "Aluno": r.get("nome") or "",
+                        "RPT": r.get("nota", ""),
+                    })
+            else:
+                for a in turma_r.get("alunos") or []:
+                    linhas_rec.append({
+                        "RA": str(a.get("ra") or ""),
+                        "Aluno": a.get("nome") or "",
+                        "RPT": "",
+                    })
+            df_rec = pd.DataFrame(linhas_rec, columns=["RA", "Aluno", "RPT"])
+            edit_rec = st.data_editor(
+                df_rec,
+                column_config={
+                    "RA": st.column_config.TextColumn(disabled=True),
+                    "Aluno": st.column_config.TextColumn(disabled=True),
+                    "RPT": st.column_config.TextColumn(
+                        help=f"Nota de recuperação (0 a 10) — coluna {tri_r}RPT"),
+                },
+                hide_index=True, use_container_width=True,
+                key=f"est_rec_editor_{wid}_{code_r}_{sel_dr}_{tri_r}",
+            )
+            ativo_rec = _registro_em_andamento(wid, "recuperacao")
+
+            def _rows_rec(df) -> list[dict]:
+                saida = []
+                for _, r in df.iterrows():
+                    ra = str(r.get("RA") or "").strip()
+                    if not ra:
+                        continue
+                    valor = r.get("RPT")
+                    saida.append({
+                        "ra": ra, "nome": str(r.get("Aluno") or "").strip(),
+                        "nota": "" if pd.isna(valor) else str(valor).strip(),
+                    })
+                return saida
+
+            br1, br2 = st.columns(2)
+            if br1.button("Salvar recuperação localmente", key="est_rec_salvar_local"):
+                rows_r = _rows_rec(edit_rec)
+                rec_mod.salvar_recuperacao_local(wid, code_r, sel_dr, tri_r, rows_r)
+                st.success(f"{len(rows_r)} aluno(s) salvos na recuperação local.")
+                st.rerun()
+            simular_rec = st.checkbox("Simulação (não grava no portal)", key="est_rec_sim")
+            if br2.button("Registrar recuperação (RPT) no portal", type="primary",
+                          disabled=ativo_rec or cloud, key="est_rec_registrar"):
+                rows_r = _rows_rec(edit_rec)
+                rec_mod.salvar_recuperacao_local(wid, code_r, sel_dr, tri_r, rows_r)
+                _iniciar_registro("recuperacao", wid, turma_codigo=code_r,
+                                  disciplina=sel_dr, trimestre=tri_r, dry_run=simular_rec)
+                st.rerun()
+    _mostrar_andamento_registro()
+    st.divider()
 
     snapshots = wdata.carregar_notas_portal(wid)
     filtrados = {}

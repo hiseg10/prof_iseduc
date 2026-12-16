@@ -49,6 +49,9 @@ status.
 | IS-032 | Assistente virtual não invasivo (navegação, geração de planos, agenda) + Agenda de compromissos + tokens OpenAI/DeepSeek/Gemini em Configurações | 🟢 | 2026-12-15 |
 | IS-033 | Instalador Windows (Inno Setup) com escolha de pasta, atalhos Iniciar/Desktop e dados do professor em Documentos\prof_iseduc incl. troca SysAva | 🟢 | 2026-12-15 |
 | IS-034 | Ícone próprio inspirado no iSEDUC Escola (executável, setup, atalhos e favicon da página) | 🟢 | 2026-12-15 |
+| IS-035 | Registro de planos de aula no portal (com faltas) + lançamento/atualização de notas (NM1–NM3, recalcular e conferir) | 🟡 | 2026-12-15 |
+| IS-036 | Assistente baixa Fichas de Rendimento, gera página rendimento_situacao (estilo SysAva) e aciona bot de notas + recuperações RPT | 🟡 | 2026-12-15 |
+| IS-037 | `build.bat` na raiz para gerar o build Windows com duplo clique | 🟢 | 2026-12-15 |
 
 ---
 
@@ -377,3 +380,35 @@ máquina sem Python 3.11, com detecção e instalação automática do Python 3.
 
 ### Validação
 - Ícone gerado e conferido visualmente; assets presentes; falta rebuild `prof_iseduc_setup.exe`/zip e conferir ícone nos atalhos.
+
+---
+
+## IS-035 — Registro de aulas e notas no portal 🟡
+
+### Implementação
+- [x] `core/registro.py`: seleção/validação de planos para registro, matching de horário do portal, faltas do plano, normalização de notas (0–10), payload de notas e comparação esperado × relido.
+- [x] `portal/registro.py`: fluxo Playwright de registro de aula (card → Registro de aulas → duplicidade → Adicionar aula → Tipo/Data/Horário/Conteúdo/Estratégia → abas Plano/Frequência/Recursos → finalizar/confirmar) com marcação de faltas; fluxo de notas (card Notas → trimestre → editar NM1/NM2/NM3 com blur → Recalcular Média → reload/relê/conferir).
+- [x] `jobs/portal_registro.py`: job em subprocesso para aulas (`--plano-ids`, `--dry-run`) e notas (`--turma-codigo`, `--disciplina`, `--trimestre`, `--alvos`, `--dry-run`), status/log em `registro_status.json`.
+- [x] `persistence/notas_locais.py`: caderno local editável por workspace (`notas_locais.json`); `persistence/planejamento.py`: `marcar_registrado`.
+- [x] `app/estacao.py`: Aulas → seleção de planos e botão **Registrar planos selecionados no portal** (com simulação e andamento/log); Notas → tabela editável NM1/NM2/NM3, salvar localmente e **Registrar/atualizar notas no portal**.
+- [x] Testes `tests/unit/test_registro_portal.py`.
+
+### Validação
+- `py_compile` OK; `pytest tests/unit -q` → 35 passed; `AppTest` das páginas Aulas/Notas renderizou os novos botões/seções sem exceções. Falta validar o fluxo real no portal iSeduc (login/sessão e seletores ao vivo) e com o executável congelado.
+
+---
+
+## IS-036 — Fichas de Rendimento, rendimento_situacao e recuperações 🟡
+
+### Implementação
+- [x] `portal/fichas.py` + `jobs/portal_fichas.py`: baixa Fichas de Rendimento em PDF por turma/disciplina (ou todas) pelo Playwright, captura URL `report/academico` da Ficha, baixa via APIRequestContext/requests e salva em `dados/fichas_rendimento/` com `fichas_meta.json`.
+- [x] `core/rendimentos.py`: parser das fichas (layout 27 colunas por coordenadas com pdfplumber, igual ao SysAva), mapa nome→RA pelo workspace, consolida em `rendimento_consolidado.json` e gera `rendimento_situacao.html` com o painel (KPIs, matriz alunos × disciplinas, detalhe por disciplina, aprovados, pendentes, recuperações).
+- [x] `persistence/recuperacao.py` + `portal/registro.py::executar_registro_recuperacao`: caderno local de RPT e lançamento da coluna `1RPT/2RPT/3RPT` na aba exata **RESULTADO DO TRIMESTRE**, recalcular, reload, reler e conferir/regravar divergentes.
+- [x] `app/rendimentos.py`: página **Rendimentos** (baixar fichas, andamento/log, lista de PDFs, gerar página, pré-visualizar e baixar HTML/JSON).
+- [x] `app/estacao.py`: expander **♻️ Lançar recuperação (RPT) no portal** e job `--tipo recuperacao` em `jobs/portal_registro.py`.
+- [x] `app/assistente.py` + `core/assistente.py`: aba **📊 Notas & Rendimentos**, comandos no chat para baixar fichas, gerar rendimento_situacao, registrar notas e lançar recuperações; guia de navegação atualizado.
+- [x] Nova página **Rendimentos** na navegação principal (`app/main.py`).
+- [x] Testes `tests/unit/test_rendimentos.py` e dry-run de recuperação em `test_registro_portal.py`.
+
+### Validação
+- `py_compile` OK; `pytest tests/unit -q` → 37 passed; `AppTest` de Rendimentos, Assistente e Notas sem exceções. Falta testar download real das fichas e lançamento real de notas/RPT no portal e validar visualmente a página gerada com PDFs reais.

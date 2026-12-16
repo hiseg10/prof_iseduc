@@ -96,9 +96,21 @@ GUIA_APP: list[dict[str, Any]] = [
         "como": "Em **Agenda** você cadastra, conclui e remove compromissos. O assistente também lista e marca compromissos pelo chat.",
     },
     {
+        "pagina": "Notas → registrar / recuperação",
+        "palavras": ["registrar notas", "lancar notas", "atualizar notas", "recuperacao",
+                     "rpt", "bot de notas"],
+        "como": "Na página **Notas** use **✍️ Lançar / atualizar notas no portal** (NM1/NM2/NM3) e **♻️ Lançar recuperação (RPT)**. Pelo assistente, diga por exemplo: \"registrar notas de [disciplina] 1º trimestre\" ou \"lançar recuperação de [disciplina] 2º trimestre\". O robô grava, recalcula a média, recarrega e confere.",
+    },
+    {
+        "pagina": "Rendimentos",
+        "palavras": ["rendimentos", "rendimento", "fichas", "ficha de rendimento",
+                     "rendimento_situacao", "situacao das turmas"],
+        "como": "Na página **Rendimentos** baixe as **Fichas de Rendimento** (PDF) do portal por turma/disciplina e clique em **Gerar / atualizar página rendimento_situacao** para criar o painel de situação das turmas (visão geral, detalhes, aprovados, pendentes e recuperações). Pelo assistente: \"baixar fichas de rendimento\" ou \"gerar rendimento_situacao\".",
+    },
+    {
         "pagina": "Assistente",
         "palavras": ["assistente", "ajuda", "como faco", "onde fica", "navegar"],
-        "como": "Você está na página **Assistente**. Pergunte em linguagem natural: navegação no app, gerar plano de aula, ver ou marcar compromissos.",
+        "como": "Você está na página **Assistente**. Pergunte em linguagem natural: navegação no app, gerar plano de aula, ver ou marcar compromissos, baixar fichas, gerar rendimento_situacao ou acionar o bot de notas e recuperações.",
     },
 ]
 

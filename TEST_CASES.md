@@ -199,6 +199,11 @@
 | TC-AGE-002 | Comando natural de agenda | "agendar reunião dia 20/12 às 14h" cria compromisso correto | unit | P0 |
 | TC-ASS-001 | Navegação local | Perguntas "onde/como" retornam a página/aba certa | unit | P0 |
 | TC-ASS-002 | Gerar plano com IA + salvar | Plano gerado editável, baixável e salvo na fila com `detalhes` | manual | P1 |
+| TC-REN-001 | Baixar fichas de rendimento | PDFs salvos em `fichas_rendimento` com meta; falhas registradas | e2e real | P1 |
+| TC-REN-002 | Gerar rendimento_situacao | HTML/JSON gerados com turmas, disciplinas, RA e RPT | unit | P0 |
+| TC-REN-003 | Página Rendimentos no assistente/página | Aba Notas & Rendimentos e comandos de chat acionam fluxos | manual | P1 |
+| TC-REC-001 | Recuperação local + dry-run | Caderno RPT salva; payload monta coluna 1RPT/2RPT/3RPT | unit | P0 |
+| TC-REC-002 | Lançar recuperação no portal | Aba RESULTADO DO TRIMESTRE, recalcular, reload, conferir/regravar | e2e real | P1 |
 
 ## 9. Regressão e exceções
 
