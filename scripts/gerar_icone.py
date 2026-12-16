@@ -126,29 +126,33 @@ def gerar(tamanho: int = 1024) -> Image.Image:
     d.line([(x * escala, (y + 5) * escala) for x, y in pontos + [pontos[0]]],
            fill=(0, 0, 0, 45), width=max(2, int(4 * escala)))
 
-    # Texto iSEDUC
-    fonte_titulo = _fonte(FONT_BOLD, int(150 * escala))
-    texto1 = "iSEDUC"
-    caixa1 = d.textbbox((0, 0), texto1, font=fonte_titulo)
-    w1, h1 = caixa1[2] - caixa1[0], caixa1[3] - caixa1[1]
-    x1 = (tamanho - w1) / 2 - caixa1[0]
-    y1 = int(600 * escala) - caixa1[1]
-    d.text((x1 + int(5 * escala), y1 + int(8 * escala)), texto1, font=fonte_titulo,
-           fill=(0, 0, 0, 80))
-    d.text((x1, y1), texto1, font=fonte_titulo, fill=BRANCO,
-           stroke_width=max(1, int(3 * escala)), stroke_fill=VERDE_ESCURO)
-
-    # Texto Escola em script
-    fonte_script = _fonte(FONT_SCRIPT, int(170 * escala))
-    texto2 = "Escola"
-    caixa2 = d.textbbox((0, 0), texto2, font=fonte_script)
-    w2, h2 = caixa2[2] - caixa2[0], caixa2[3] - caixa2[1]
-    x2 = (tamanho - w2) / 2 - caixa2[0]
-    y2 = int(755 * escala) - caixa2[1]
-    d.text((x2 + int(5 * escala), y2 + int(8 * escala)), texto2, font=fonte_script,
-           fill=(0, 0, 0, 80))
-    d.text((x2, y2), texto2, font=fonte_script, fill=BRANCO,
-           stroke_width=max(1, int(2 * escala)), stroke_fill=VERDE_ESCURO)
+    # Texto "Prof. iSEDUC": "Prof." em script + "iSEDUC" em negrito (estilo portal)
+    tamanho_s, tamanho_b = 150, 150
+    while True:
+        fonte_script = _fonte(FONT_SCRIPT, int(tamanho_s * escala))
+        fonte_titulo = _fonte(FONT_BOLD, int(tamanho_b * escala))
+        w_script = d.textlength("Prof.", font=fonte_script)
+        w_bold = d.textlength("iSEDUC", font=fonte_titulo)
+        espaco = 28 * escala
+        if (w_script + espaco + w_bold) <= 900 * escala or tamanho_s <= 80:
+            break
+        tamanho_s -= 4
+        tamanho_b -= 4
+    total = w_script + espaco + w_bold
+    x_base = (tamanho - total) / 2
+    y_base = int(805 * escala)
+    partes = [
+        (x_base, "Prof.", fonte_script),
+        (x_base + w_script + espaco, "iSEDUC", fonte_titulo),
+    ]
+    # sombra
+    for x, texto, fonte in partes:
+        d.text((x + int(5 * escala), y_base + int(8 * escala)), texto, font=fonte,
+               fill=(0, 0, 0, 80), anchor="ls")
+    # texto principal
+    for x, texto, fonte in partes:
+        d.text((x, y_base), texto, font=fonte, fill=BRANCO,
+               stroke_width=max(1, int(3 * escala)), stroke_fill=VERDE_ESCURO, anchor="ls")
 
     return base
 

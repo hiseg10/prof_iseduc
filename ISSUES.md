@@ -1,4 +1,4 @@
-# ISSUES — prof_iseduc
+﻿# ISSUES — prof_iseduc
 
 Registro de tarefas, melhorias e correções. Toda issue relevante deve conter
 objetivo, implementação, critérios de aceite, bateria de testes, evidências e
@@ -370,7 +370,7 @@ máquina sem Python 3.11, com detecção e instalação automática do Python 3.
 ## IS-034 — Ícone próprio (iSEDUC Escola) 🟢
 
 ### Implementação
-- [x] `scripts/gerar_icone.py`: gera `assets/prof_iseduc.png` (1024/512) e `assets/prof_iseduc.ico` multi-resolução (16–256 px) com fundo verde, livro azul/amarelo com estrela branca e textos “iSEDUC”/“Escola”.
+- [x] `scripts/gerar_icone.py`: gera `assets/prof_iseduc.png` (1024/512) e `assets/prof_iseduc.ico` multi-resolução (16–256 px) com fundo verde, livro azul/amarelo com estrela branca e textos “Prof. iSEDUC”.
 - [x] `prof_iseduc.spec`: `icon=assets/prof_iseduc.ico` no executável e `assets/` empacotado como data.
 - [x] `installer/prof_iseduc.iss`: `SetupIconFile` e `UninstallDisplayIcon` usando o ícone; atalhos herdam o ícone do executável.
 - [x] `app/main.py`: favicon da página Streamlit com `assets/prof_iseduc.png` (fallback emoji).

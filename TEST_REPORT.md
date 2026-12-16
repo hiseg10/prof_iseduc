@@ -1,4 +1,4 @@
-# TEST_REPORT.md — Relatório de execuções
+﻿# TEST_REPORT.md — Relatório de execuções
 
 ## Modelo de registro
 
