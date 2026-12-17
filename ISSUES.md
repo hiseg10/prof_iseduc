@@ -52,6 +52,7 @@ status.
 | IS-035 | Registro de planos de aula no portal (com faltas) + lançamento/atualização de notas (NM1–NM3, recalcular e conferir) | 🟡 | 2026-12-15 |
 | IS-036 | Assistente baixa Fichas de Rendimento, gera página rendimento_situacao (estilo SysAva) e aciona bot de notas + recuperações RPT | 🟡 | 2026-12-15 |
 | IS-037 | `build.bat` na raiz para gerar o build Windows com duplo clique | 🟢 | 2026-12-15 |
+| IS-038 | Importar do SysAva: notas, frequência, aulas e grade horária (pasta ou zip de backup) | 🟢 | 2026-12-15 |
 
 ---
 
@@ -412,3 +413,20 @@ máquina sem Python 3.11, com detecção e instalação automática do Python 3.
 
 ### Validação
 - `py_compile` OK; `pytest tests/unit -q` → 37 passed; `AppTest` de Rendimentos, Assistente e Notas sem exceções. Falta testar download real das fichas e lançamento real de notas/RPT no portal e validar visualmente a página gerada com PDFs reais.
+
+---
+
+## IS-038 — Importação de notas, frequência, aulas e grade do SysAva 🟢
+
+### Implementação
+- [x] `core/sysava_import.py`: localiza arquivos em pasta do SysAva ou `.zip` de backup (plugins + banco), lê SQLite (`classes`, `subjects`, `class_subjects`, `weekly_schedule`, `historico_aulas`, `student_grades`) e JSONs; mapeia turma por código/nome e disciplina por nome normalizado/sigla.
+- [x] Notas (`student_scores.json`, fallback `student_grades`) → caderno local `notas_locais.json` (NM1/NM2/NM3 por trimestre).
+- [x] Frequência (`student_attendance.json`) → `frequencia_sysava.json` (via `persistence/dados_sysava.py`), exibida em Aulas.
+- [x] Aulas (`aulas_coletadas.json`/`historico_aulas`) → mescla sem duplicar em `aulas_registradas.json`.
+- [x] Grade (`grade_horaria.json`/`weekly_schedule`) → config de grade semanal (rótulos, horários, células por turma) e atualização do horário semanal.
+- [x] `app/cadastros.py`: terceira aba **🔄 Importar notas/frequência/aulas/grade do SysAva** com pasta ou upload `.zip`, seleção de partes e modo simulação.
+- [x] `app/estacao.py`: visualizador da frequência importada na página Aulas.
+- [x] Testes `tests/unit/test_sysava_import.py` (pasta e zip).
+
+### Validação
+- Dry-run real contra a pasta do SysAva: 2 turmas, 12 disciplinas, 25 alunos, 28 combinações turma/disciplina/trimestre de notas, 988 registros de frequência, 188 aulas e 22 slots de grade (2 turmas). `pytest tests/unit -q` → 39 passed; `AppTest` de Cadastros/Aulas sem exceções.

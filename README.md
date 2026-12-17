@@ -69,6 +69,16 @@ tests/          Unitários, integração, E2E, fixtures, screenshots e relatóri
 - **Notas → ♻️ Lançar recuperação (RPT) no portal:** tabela local por trimestre (`recuperacoes_locais.json`), grava a coluna `1RPT`/`2RPT`/`3RPT` na aba **RESULTADO DO TRIMESTRE**, recalcula a média, recarrega e confere. Suporta simulação.
 - **Rendimentos:** nova página no menu. Baixa as **Fichas de Rendimento** (PDFs) do portal por turma/disciplina (ou todas), salva em `dados/fichas_rendimento/` do workspace com metadados, e gera **`rendimento_situacao.html` + `rendimento_consolidado.json`** com o mesmo painel do SysAva (visão geral alunos × disciplinas, detalhe por disciplina, aprovados, pendentes e recuperações RPT), com pré-visualização e download.
 - **Assistente:** além de navegação/planos/agenda, o chat entende comandos como “baixar fichas de rendimento”, “gerar rendimento_situacao”, “registrar notas de [disciplina] 1º trimestre” e “lançar recuperação de [disciplina] 2º trimestre”. A aba **📊 Notas & Rendimentos** reúne botões para baixar fichas, gerar a página, acionar o bot de notas e de recuperação.
+
+## Importar dados do SysAva
+
+Em **Cadastros → 🔄 Importar notas/frequência/aulas/grade do SysAva** é possível trazer os dados pedagógicos do SysAva para o workspace ativo, informando a pasta do SysAva (raiz, `data/` ou pasta de backup) ou enviando um `.zip` de backup (ex.: gerado por `backup_ano_2026.py`, contendo `plugins/` e `banco/`):
+
+- **Notas** (`student_scores.json`, fallback `student_grades`): viram caderno local em **Notas** (NM1/NM2/NM3 por turma/disciplina/trimestre), prontas para revisão e envio ao portal.
+- **Frequência** (`student_attendance.json`): normalizada em `frequencia_sysava.json` e exibida em **Aulas → 📋 Frequência importada do SysAva**.
+- **Aulas** (`aulas_coletadas.json` ou `historico_aulas`): mescladas (sem duplicar) em `aulas_registradas.json`.
+- **Grade horária** (`grade_horaria.json` ou `weekly_schedule`): importada para Configurações → Grade semanal (rótulos, horários e células por turma; siglas conhecidas são associadas às disciplinas).
+- Há opção **Apenas analisar (simulação)** para ver as contagens antes de gravar.
 - Os jobs rodam em subprocesso (`jobs/portal_registro.py`, também suportado no executável congelado via `--run-module`) e usam a mesma sessão/credenciais do portal do workspace.
 - **Tipos de carga** por disciplina (`anual`/`mensal`), **rótulos** da grade, **grade semanal** por turma e preenchimento dos rótulos selecionados com a disciplina;
 - gera o horário semanal efetivo para o Planejamento/Dashboard e planos pendentes de uma semana.
@@ -84,6 +94,7 @@ Agora todas as telas ficam em **um único app Streamlit** (`app/main.py`) com na
 
 - **Desktop (recomendado):** `run_desktop.bat` (ou opção `[9]` no menu principal) sobe o backend unificado oculto e abre uma **janela única** com `pywebview` (WebView2/Edge). No build empacotado, o professor só executa `prof_iseduc.exe`.
 - **Build Windows:** `scripts/build_windows.ps1` (ou clique duplo em **`build.bat`**) → PyInstaller (`prof_iseduc.spec`) gera `dist/prof_iseduc/prof_iseduc.exe` + `dist/prof_iseduc_windows.zip`; em seguida usa o **Inno Setup** (`ISCC.exe`, instalado em `%LOCALAPPDATA%\Programs\Inno Setup 6` ou `Program Files`) para gerar `dist/prof_iseduc_setup.exe` com janela de instalação. O GitHub Actions `.github/workflows/windows-build.yml` roda testes e publica o zip como artifact.
+- **Assinatura Authenticode (opcional):** para reduzir alerta do SmartScreen em máquinas da escola, crie um certificado em `scripts\criar_certificado_assinatura.ps1` (`-InstalarConfianca` nas máquinas do laboratório) e rode `scripts\build_windows.ps1 -SignPfx certs\codesign.pfx` (ou `-SignThumbprint <thumbprint>`) com a senha do PFX em `CODE_SIGN_PFX_PASSWORD`. Para distribuição externa, use certificado OV/EV real. `certs/`, `*.pfx` e `*.cer` são ignorados pelo Git.
 - **Instalador (setup):** o assistente do Inno Setup deixa o professor escolher a pasta de instalação do programa e cria atalhos no **Menu Iniciar** e na **Área de Trabalho** (tarefas desmarcáveis). Os dados do professor ficam em **`Documentos\prof_iseduc`** (fora da pasta do programa): `data/`, `workspaces/`, `backups/`, `troca_sysava/` e `artifacts/`. A pasta `Documentos\prof_iseduc\troca_sysava` é usada para exportar/importar pacotes de cadastros com o SysAva diretamente pela página Cadastros (além do upload/download normal).
 - **Ícone:** `assets/prof_iseduc.ico` / `.png` (gerado por `scripts/gerar_icone.py`, inspirado no logo iSEDUC Escola: fundo verde, livro azul/amarelo com estrela e texto “Prof. iSEDUC”). É aplicado no executável, no setup, nos atalhos e como favicon da página Streamlit.
 - **Modo nuvem:** defina `PROF_ISEDUC_MODE=cloud` (env ou secrets). A mesma navegação/abas funciona, mas as ações de automação do portal (Bootloader, coleta de aulas/notas) ficam bloqueadas com aviso para usar o desktop.

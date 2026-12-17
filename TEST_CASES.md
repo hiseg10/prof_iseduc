@@ -204,6 +204,10 @@
 | TC-REN-003 | Página Rendimentos no assistente/página | Aba Notas & Rendimentos e comandos de chat acionam fluxos | manual | P1 |
 | TC-REC-001 | Recuperação local + dry-run | Caderno RPT salva; payload monta coluna 1RPT/2RPT/3RPT | unit | P0 |
 | TC-REC-002 | Lançar recuperação no portal | Aba RESULTADO DO TRIMESTRE, recalcular, reload, conferir/regravar | e2e real | P1 |
+| TC-SYS-001 | Importar notas do SysAva | student_scores vira notas_locais (NM1–NM3 por trimestre) | unit | P0 |
+| TC-SYS-002 | Importar frequência/aulas/grade | Frequência salva, aulas mescladas sem duplicar, grade/rótulos/horários aplicados | unit | P0 |
+| TC-SYS-003 | Importar de .zip de backup | Localiza plugins/ e banco/backup_clean.db e importa em dry-run/aplicar | unit | P1 |
+| TC-SYS-004 | Simulação (não grava) | Contagens exibidas sem alterar arquivos do workspace | unit | P0 |
 
 ## 9. Regressão e exceções
 

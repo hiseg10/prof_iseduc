@@ -13,6 +13,8 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from core import cadastros as cad  # noqa: E402
 from core import paths  # noqa: E402
+from core import sysava_import as sysava_imp  # noqa: E402
+from persistence import dados_sysava as ds_store  # noqa: E402
 from persistence import workspaces as ws_store  # noqa: E402
 from app import auth_ui  # noqa: E402
 
@@ -48,7 +50,10 @@ def render(user: dict | None = None, ws: dict | None = None) -> None:
         "Exporte os cadastros extraídos do iSeduc (escola, turmas, disciplinas e alunos) "
         "para importar no SysAva, ou importe um pacote de cadastros para um workspace."
     )
-    tab_exp, tab_imp = st.tabs(["⬆️ Exportar para SysAva", "⬇️ Importar pacote"])
+    tab_exp, tab_imp, tab_sys = st.tabs([
+        "⬆️ Exportar para SysAva", "⬇️ Importar pacote",
+        "🔄 Importar notas/frequência/aulas/grade do SysAva",
+    ])
 
     with tab_exp:
         if not ws:
@@ -130,6 +135,99 @@ def render(user: dict | None = None, ws: dict | None = None) -> None:
                 )
         if dados_para_importar is not None:
             _preview_e_importar(dados_para_importar)
+
+    with tab_sys:
+        st.markdown("### 🔄 Importar dados pedagógicos do SysAva")
+        st.caption(
+            "Importa **notas** (`student_scores.json`), **frequência** (`student_attendance.json`), "
+            "**aulas** (`aulas_coletadas.json`/`historico_aulas`) e **grade horária** "
+            "(`grade_horaria.json`/`weekly_schedule`) do SysAva para o workspace ativo. "
+            "Aceita a pasta do SysAva (raiz, `data/` ou pasta de backup) ou um `.zip` de backup "
+            "com `plugins/` e `banco/` (ex.: gerado por `backup_ano_2026.py`)."
+        )
+        if not ws:
+            st.warning("Selecione um workspace ativo na barra lateral antes de importar.")
+        else:
+            wid = str(ws.get("id"))
+            meta_imp = ds_store.carregar_importacao_meta(wid)
+            if meta_imp:
+                st.caption(
+                    f"Última importação do SysAva: {meta_imp.get('importado_em', '')[:19].replace('T', ' ')} · "
+                    f"origem: `{meta_imp.get('origem', '')}`"
+                )
+            pasta_sys = st.text_input(
+                "Pasta do SysAva (raiz do projeto ou pasta de backup)",
+                value=st.session_state.get("cad_sys_pasta", r"D:\Florestan\Apps\SysAva"),
+                placeholder=r"Ex.: D:\Florestan\Apps\SysAva",
+                key="cad_sys_pasta",
+            )
+            zip_sys = st.file_uploader(
+                "Ou envie um .zip do SysAva (backup com plugins/ e banco/)",
+                type=["zip"], key="cad_sys_zip",
+            )
+            c_p1, c_p2, c_p3, c_p4 = st.columns(4)
+            p_notas = c_p1.checkbox("Notas", value=True, key="cad_sys_p_notas")
+            p_freq = c_p2.checkbox("Frequência", value=True, key="cad_sys_p_freq")
+            p_aulas = c_p3.checkbox("Aulas", value=True, key="cad_sys_p_aulas")
+            p_grade = c_p4.checkbox("Grade horária", value=True, key="cad_sys_p_grade")
+            simular_sys = st.checkbox("Apenas analisar (simulação — não grava)",
+                                      key="cad_sys_simular")
+            if st.button("Analisar / Importar dados do SysAva", type="primary",
+                         key="cad_sys_btn_importar"):
+                origem = None
+                if zip_sys is not None:
+                    origem = zip_sys.getvalue()
+                elif pasta_sys and Path(pasta_sys).expanduser().exists():
+                    origem = Path(pasta_sys).expanduser()
+                if origem is None:
+                    st.error("Informe uma pasta existente do SysAva ou envie um arquivo .zip.")
+                else:
+                    try:
+                        res = sysava_imp.importar(
+                            ws, origem, aplicar=not simular_sys,
+                            partes={"notas": p_notas, "frequencia": p_freq,
+                                    "aulas": p_aulas, "grade": p_grade},
+                        )
+                        st.session_state["cad_sys_result"] = res
+                        if not simular_sys:
+                            st.success("Dados do SysAva importados para o workspace ativo.")
+                        else:
+                            st.info("Simulação concluída — nada foi gravado.")
+                    except Exception as exc:  # noqa: BLE001
+                        st.error(f"Falha ao importar do SysAva: {exc}")
+            res = st.session_state.get("cad_sys_result")
+            if res:
+                st.json({k: res.get(k) for k in ("ok", "aplicado", "origem", "arquivos", "avisos")})
+                partes = res.get("partes") or {}
+                if "notas" in partes:
+                    n = partes["notas"]
+                    st.markdown(
+                        f"- **Notas:** {n.get('turmas', 0)} turma(s) · {n.get('disciplinas', 0)} "
+                        f"disciplina(s)/turma · {n.get('trimestres', 0)} trimestre(s) · "
+                        f"{n.get('alunos', 0)} aluno(s) — salvas em Notas (caderno local)."
+                        + (f" RPT importadas: {n.get('recuperacoes')}." if n.get("recuperacoes") else "")
+                    )
+                if "frequencia" in partes:
+                    fq = partes["frequencia"]
+                    st.markdown(
+                        f"- **Frequência:** {fq.get('registros', 0)} registro(s) · "
+                        f"{fq.get('turmas', 0)} turma(s) · {fq.get('disciplinas', 0)} disciplina(s) · "
+                        f"{fq.get('alunos', 0)} aluno(s) · {fq.get('datas', 0)} data(s)."
+                    )
+                if "aulas" in partes:
+                    au = partes["aulas"]
+                    st.markdown(
+                        f"- **Aulas:** {au.get('novas', 0)} nova(s) de {au.get('encontradas', 0)} "
+                        f"encontrada(s) · total no workspace: {au.get('total', 0)}."
+                    )
+                if "grade" in partes:
+                    gr = partes["grade"]
+                    st.markdown(
+                        f"- **Grade horária:** {gr.get('turmas', 0)} turma(s) · {gr.get('slots', 0)} "
+                        f"aula(s) · {gr.get('rotulos', 0)} rótulo(s) — veja em Configurações → Grade semanal."
+                    )
+                for av in res.get("avisos") or []:
+                    st.warning(av)
 
 
 def main() -> None:

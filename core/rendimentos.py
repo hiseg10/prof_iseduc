@@ -318,11 +318,28 @@ function renderControls(){
   discs().forEach(d=>{ const o=document.createElement("option"); o.value=d; o.textContent=d; sd.appendChild(o); });
   sd.value=discSel; sd.onchange=()=>{discSel=sd.value;render();};
 }
+function alunosUnicos(ds){
+  const mapa=new Map();
+  ds.forEach(d=>alunosOf(d).forEach(a=>{
+    const key=a.ra||a.nome;
+    if(!mapa.has(key)) mapa.set(key,{nome:a.nome,ra:a.ra,notas:[]});
+    const o=overall(a); if(o!==null) mapa.get(key).notas.push(o);
+  }));
+  return [...mapa.values()];
+}
 function renderKPIs(){
   const box=document.getElementById("kpis"); box.innerHTML="";
   const ds=discSel==="__ALL__"?discs():[discSel];
-  let vals=[],verdes=0,amarelos=0,vermelhos=0,total=0,aprov=0;
-  ds.forEach(d=>alunosOf(d).forEach(a=>{ if(!matchBusca(a.nome,a.ra))return; const o=overall(a); total++; if(o===null)return; vals.push(o); if(o>=6){verdes++;aprov++;}else if(o>=4){amarelos++;}else{vermelhos++;} }));
+  const alunos=alunosUnicos(ds).filter(a=>matchBusca(a.nome,a.ra));
+  const total=alunos.length;
+  let vals=[],verdes=0,amarelos=0,vermelhos=0,aprov=0;
+  alunos.forEach(a=>{
+    if(!a.notas.length) return;
+    const media=a.notas.reduce((x,y)=>x+y,0)/a.notas.length;
+    vals.push(media);
+    if(media>=6){verdes++;}else if(media>=4){amarelos++;}else{vermelhos++;}
+    if(a.notas.every(n=>n>=6)) aprov++;
+  });
   const media=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
   const pct=n=>total?Math.round(100*n/total)+"%":"\u2014";
   const cards=[["azul","Alunos",total],["azul","M\u00e9dia geral",fmt(media)],["verde","Verde (\u22656)",verdes+" \u00b7 "+pct(verdes)],["amarelo","Amarelo (4\u20135,9)",amarelos+" \u00b7 "+pct(amarelos)],["vermelho","Vermelho (<4)",vermelhos+" \u00b7 "+pct(vermelhos)],["azul","Aprova\u00e7\u00e3o",pct(aprov)]];

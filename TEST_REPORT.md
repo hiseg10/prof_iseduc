@@ -159,3 +159,10 @@
 - **Resumo:** parser/geração da página rendimento_situacao com PDFs simulados, download de fichas implementado com captura da URL do relatório, caderno local de RPT e dry-run de recuperação (1RPT/2RPT/3RPT), página Rendimentos e aba Notas & Rendimentos no assistente; `pytest tests/unit -q` → 37 passed; `AppTest` de Rendimentos/Assistente/Notas sem exceções.
 - **Evidências:** `core/rendimentos.py`, `portal/fichas.py`, `jobs/portal_fichas.py`, `persistence/recuperacao.py`, `portal/registro.py`, `app/rendimentos.py`, `app/estacao.py`, `app/assistente.py`, `tests/unit/test_rendimentos.py`.
 - **Observações:** falta validar download real das fichas, extração com PDFs reais, lançamento de notas/RPT no portal e rebuild do executável.
+
+### 2026-12-15 — IS-038 (importar notas/frequência/aulas/grade do SysAva)
+- **Escopo:** unit + dry-run real com dados do SysAva + smoke UI (AppTest)
+- **Resultado:** PASSOU
+- **Resumo:** importação de `student_scores.json` (28 combinações turma/disciplina/trimestre, 25 alunos), `student_attendance.json` (988 registros), `aulas_coletadas.json` (188 aulas) e `grade_horaria.json` (22 slots, 2 turmas) em dry-run real; testes sintéticos de pasta e zip (notas → caderno local, frequência, aulas, grade/rótulos/horários); `pytest tests/unit -q` → 39 passed; `AppTest` de Cadastros/Aulas sem exceções.
+- **Evidências:** `core/sysava_import.py`, `persistence/dados_sysava.py`, `app/cadastros.py`, `app/estacao.py`, `tests/unit/test_sysava_import.py`.
+- **Observações:** falta validar visualmente a aba no Streamlit e a importação real gravada em um workspace de professor, além do rebuild do executável.

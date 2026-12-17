@@ -1,5 +1,5 @@
 #define MyAppName "prof_iseduc"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.3.0"
 #define MyAppPublisher "prof_iseduc"
 #define MyAppExeName "prof_iseduc.exe"
 

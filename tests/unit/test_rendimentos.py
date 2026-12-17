@@ -7,6 +7,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from core import paths  # noqa: E402
+from core import registro as regras  # noqa: E402
 from core import rendimentos as rend  # noqa: E402
 from persistence import recuperacao as rec  # noqa: E402
 from persistence import workspace_data as wdata  # noqa: E402
@@ -83,7 +84,7 @@ def test_recuperacao_local_e_dry_run(tmp_path, monkeypatch):
     wid = "ws-rend"
     rec.salvar_recuperacao_local(wid, "309197", "LÓGICA DE PROGRAMAÇÃO", 1, [
         {"ra": "111", "nome": "ALUNO A", "nota": "8,5"},
-        {"ra": "222", "nome": "ALUNO B", "nota": ""},
+        {"ra": "222", "nome": "ALUNO B", "nota": "3,0"},
     ])
     local = rec.obter_recuperacao_local(wid, "309197", "LÓGICA DE PROGRAMAÇÃO", 1)
     assert local["coluna"] == "1RPT"
@@ -93,3 +94,33 @@ def test_recuperacao_local_e_dry_run(tmp_path, monkeypatch):
         wid, "309197", "LÓGICA DE PROGRAMAÇÃO", 1, dry_run=True, log=logs.append)
     assert res["ok"] and res["total_alunos"] == 1
     assert any("SIMULAÇÃO" in ln and "1RPT=8.5" in ln for ln in logs)
+    assert any("descartada" in ln and "3.0" in ln for ln in logs)
+    assert regras.normalizar_recuperacao("5,9") is None
+    assert regras.normalizar_recuperacao("6,0") == 6.0
+
+
+def test_recuperacao_so_envia_aluno_com_media_no_portal():
+    portal_raw = {
+        "headers": ["ESTUDANTE", "1RPT", "1MT", "1MTF"],
+        "rows": [
+            {"ra": "111", "nome": "ALUNO A", "valores": {"1RPT": "", "1MT": "7,5", "1MTF": ""}},
+            {"ra": "222", "nome": "ALUNO B", "valores": {"1RPT": "", "1MT": "0", "1MTF": "0"}},
+            {"ra": "333", "nome": "ALUNO C", "valores": {"1RPT": "", "1MT": "", "1MTF": ""}},
+        ],
+    }
+    payload = {
+        "111": {"1RPT": 8.5},
+        "222": {"1RPT": 7.0},
+        "333": {"1RPT": 9.0},
+        "444": {"1RPT": 10.0},
+    }
+    logs = []
+    filtrado, ignorados = portal_reg.filtrar_recuperacao_com_notas(
+        payload, portal_raw, 1, logs.append)
+    assert filtrado == {"111": {"1RPT": 8.5}}
+    assert set(ignorados) == {"222", "333", "444"}
+    assert any("sem notas" in ln for ln in logs)
+    assert portal_reg.media_portal_do_aluno(portal_raw["rows"][0], 1) == 7.5
+    assert portal_reg.media_portal_do_aluno(portal_raw["rows"][1], 1) == 0.0
+    assert portal_reg.media_portal_do_aluno(
+        {"valores": {"MT": "6,0"}}, 1) == 6.0

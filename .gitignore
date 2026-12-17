@@ -60,3 +60,7 @@ tests/fixtures/*
 *.log
 build/
 dist/
+
+certs/
+*.pfx
+*.cer

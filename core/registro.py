@@ -165,6 +165,14 @@ def normalizar_nota(valor: Any) -> float | None:
     return round(nota, 1)
 
 
+def normalizar_recuperacao(valor: Any, nota_minima: float = 6.0) -> float | None:
+    """Recuperação só é válida a partir de 6,0; abaixo disso o aluno deve repetir."""
+    nota = normalizar_nota(valor)
+    if nota is None or nota < float(nota_minima):
+        return None
+    return nota
+
+
 def preparar_payload_notas(
     rows: list[dict[str, Any]] | None,
     alvos: list[str] | tuple[str, ...] = ("NM1", "NM2", "NM3"),

@@ -24,6 +24,7 @@ from persistence import cofre as cofre_mod  # noqa: E402
 from persistence import sessoes as sessoes_mod  # noqa: E402
 from persistence import notas_locais as nl_mod  # noqa: E402
 from persistence import recuperacao as rec_mod  # noqa: E402
+from persistence import dados_sysava as ds_sys_store  # noqa: E402
 from persistence import planejamento as plan_mod  # noqa: E402
 from app import auth_ui  # noqa: E402
 
@@ -76,13 +77,7 @@ def _iniciar_coleta(tipo: str, workspace_id: str, turma_codigo: str = "",
     st.session_state["coleta_run_id"] = run_id
 
 
-def _mostrar_andamento():
-    status = _ler_status()
-    run_id = st.session_state.get("coleta_run_id")
-    if not status:
-        return
-    if run_id and status.get("run_id") != run_id:
-        return
+def _render_andamento_coleta(status: dict) -> None:
     estado = status.get("estado")
     if estado in ESTADOS_ATIVOS:
         st.warning(f"Coleta em andamento — {status.get('mensagem') or estado}")
@@ -95,6 +90,32 @@ def _mostrar_andamento():
         linhas = log_file.read_text(encoding="utf-8", errors="replace").splitlines()
         with st.expander("Log da coleta", expanded=estado in ESTADOS_ATIVOS or estado == "erro"):
             st.code("\n".join(linhas[-60:]) or "(sem log ainda)", language="text")
+
+
+@st.fragment(run_every="1s")
+def _acompanhar_coleta_ativa(run_esperado: str = "") -> None:
+    status = _ler_status()
+    if not status or status.get("estado") not in ESTADOS_ATIVOS:
+        st.rerun(scope="app")
+        return
+    if run_esperado and status.get("run_id") != run_esperado:
+        st.rerun(scope="app")
+        return
+    _render_andamento_coleta(status)
+
+
+def _mostrar_andamento():
+    status = _ler_status()
+    run_id = st.session_state.get("coleta_run_id")
+    if not status:
+        return
+    if run_id and status.get("run_id") != run_id:
+        return
+    estado = status.get("estado")
+    if estado in ESTADOS_ATIVOS:
+        _acompanhar_coleta_ativa(str(status.get("run_id") or ""))
+    else:
+        _render_andamento_coleta(status)
 
 
 def _coleta_em_andamento(workspace_id: str, tipo: str) -> bool:
@@ -153,13 +174,7 @@ def _iniciar_registro(tipo: str, workspace_id: str, *, plano_ids: list[str] | No
     st.session_state["registro_run_id"] = run_id
 
 
-def _mostrar_andamento_registro() -> None:
-    status = _ler_status_registro()
-    if not status:
-        return
-    run_id = st.session_state.get("registro_run_id")
-    if run_id and status.get("run_id") != run_id:
-        return
+def _render_andamento_registro(status: dict) -> None:
     estado = status.get("estado")
     if estado in ESTADOS_REGISTRO:
         st.warning(f"Registro em andamento — {status.get('mensagem') or estado}")
@@ -183,6 +198,32 @@ def _mostrar_andamento_registro() -> None:
         linhas = log_file.read_text(encoding="utf-8", errors="replace").splitlines()
         with st.expander("Log do registro", expanded=estado in ESTADOS_REGISTRO or estado == "erro"):
             st.code("\n".join(linhas[-80:]) or "(sem log ainda)", language="text")
+
+
+@st.fragment(run_every="1s")
+def _acompanhar_registro_ativo(run_esperado: str = "") -> None:
+    status = _ler_status_registro()
+    if not status or status.get("estado") not in ESTADOS_REGISTRO:
+        st.rerun(scope="app")
+        return
+    if run_esperado and status.get("run_id") != run_esperado:
+        st.rerun(scope="app")
+        return
+    _render_andamento_registro(status)
+
+
+def _mostrar_andamento_registro() -> None:
+    status = _ler_status_registro()
+    if not status:
+        return
+    run_id = st.session_state.get("registro_run_id")
+    if run_id and status.get("run_id") != run_id:
+        return
+    estado = status.get("estado")
+    if estado in ESTADOS_REGISTRO:
+        _acompanhar_registro_ativo(str(status.get("run_id") or ""))
+    else:
+        _render_andamento_registro(status)
 
 
 def _registro_em_andamento(workspace_id: str, tipo: str) -> bool:
@@ -306,6 +347,24 @@ def pagina_aulas(ws: dict | None):
             _iniciar_registro("aulas", wid, plano_ids=ids_sel, dry_run=simular_aulas)
             st.rerun()
     _mostrar_andamento_registro()
+    st.divider()
+    freq_sys = ds_sys_store.carregar_frequencia(wid)
+    freq_regs = freq_sys.get("registros") or []
+    if freq_regs:
+        with st.expander(f"📋 Frequência importada do SysAva ({len(freq_regs)} registro(s))", expanded=False):
+            df_freq = pd.DataFrame(freq_regs)
+            ft1, ft2 = st.columns(2)
+            op_t = ["Todas"] + sorted(df_freq.get("turma_codigo", pd.Series(dtype=str)).dropna().astype(str).unique())
+            op_d = ["Todas"] + sorted(df_freq.get("disciplina", pd.Series(dtype=str)).dropna().astype(str).unique())
+            sel_ft = ft1.selectbox("Turma (frequência SysAva)", op_t, key="est_freq_sys_turma")
+            sel_fd = ft2.selectbox("Disciplina (frequência SysAva)", op_d, key="est_freq_sys_disc")
+            if sel_ft != "Todas":
+                df_freq = df_freq[df_freq.get("turma_codigo").astype(str) == sel_ft]
+            if sel_fd != "Todas":
+                df_freq = df_freq[df_freq.get("disciplina").astype(str) == sel_fd]
+            st.caption(f"{len(df_freq)} registro(s) · importado em {freq_sys.get('importado_em', '')[:19].replace('T', ' ')}")
+            cols_f = [c for c in ["data", "turma_codigo", "disciplina", "ra", "nome", "status"] if c in df_freq.columns]
+            st.dataframe(df_freq[cols_f] if cols_f else df_freq, use_container_width=True, hide_index=True)
     st.divider()
     registros = dados.get("registros") or []
     if not registros:
@@ -474,7 +533,9 @@ def pagina_notas(ws: dict | None):
         st.caption(
             "Preencha a nota de recuperação do trimestre (coluna 1RPT/2RPT/3RPT na aba "
             "**RESULTADO DO TRIMESTRE** do portal). O robô grava a RPT, recalcula a média, "
-            "recarrega a página e confere a nota relida."
+            "recarrega a página e confere a nota relida. "
+            "**Notas abaixo de 6,0 são descartadas** (o aluno deve repetir a recuperação). "
+            "Só envia para aluno com média > 0 no portal (que já tem notas); média zero é ignorada."
         )
         map_rec = {f"{t.get('nome_portal')} ({t.get('codigo')})": t for t in turmas}
         c_r1, c_r2, c_r3 = st.columns(3)
@@ -549,52 +610,130 @@ def pagina_notas(ws: dict | None):
     _mostrar_andamento_registro()
     st.divider()
 
-    snapshots = wdata.carregar_notas_portal(wid)
-    filtrados = {}
-    for chave, reg in snapshots.items():
-        if turma_codigo and str(reg.get("turma_codigo")) != turma_codigo:
-            continue
-        if disciplina and str(reg.get("disciplina")) != disciplina:
-            continue
-        if int(reg.get("trimestre") or 0) not in trimestres:
-            continue
-        filtrados[chave] = reg
-    if not filtrados:
-        st.info("Nenhuma coleta de notas para os filtros escolhidos ainda.")
-        return
-    resumo = []
-    for reg in filtrados.values():
-        rows = (reg.get("dados") or {}).get("rows") or []
-        resumo.append({
-            "Turma": reg.get("turma_codigo"),
-            "Disciplina": reg.get("disciplina"),
-            "Trimestre": f"{reg.get('trimestre')}º",
-            "Alunos": len(rows),
-            "Coletado em": (reg.get("coletado_em") or "")[:19].replace("T", " "),
-        })
-    st.caption(f"{len(filtrados)} coleta(s) salva(s) para os filtros atuais.")
-    st.dataframe(pd.DataFrame(resumo), use_container_width=True, hide_index=True)
-    chave_sel = st.selectbox("Ver tabela da coleta", sorted(filtrados.keys()),
-                             key="est_notas_ver")
-    reg = filtrados[chave_sel]
-    st.caption(
-        f"Turma {reg.get('turma_codigo')} · {reg.get('disciplina')} · "
-        f"{reg.get('trimestre')}º trimestre · coletado em {reg.get('coletado_em')}"
-    )
-    rows = (reg.get("dados") or {}).get("rows") or []
-    if not rows:
-        st.warning("Coleta sem alunos/notas.")
-        return
-    tabela = []
-    for r in rows:
-        linha = {"RA": r.get("ra"), "Aluno": r.get("nome")}
-        for k, v in (r.get("valores") or {}).items():
-            if k and k.upper() != "ESTUDANTE":
-                linha[k] = v
-        tabela.append(linha)
-    df = pd.DataFrame(tabela)
-    st.caption(f"{len(df)} aluno(s). Colunas: {', '.join((reg.get('dados') or {}).get('headers') or [])}")
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    tab_oficial, tab_importadas = st.tabs([
+        "📡 Coletas oficiais do portal",
+        "📥 Notas/RPT importadas do SysAva (não oficiais)",
+    ])
+    with tab_oficial:
+        snapshots = wdata.carregar_notas_portal(wid)
+        filtrados = {}
+        for chave, reg in snapshots.items():
+            if turma_codigo and str(reg.get("turma_codigo")) != turma_codigo:
+                continue
+            if disciplina and str(reg.get("disciplina")) != disciplina:
+                continue
+            if int(reg.get("trimestre") or 0) not in trimestres:
+                continue
+            filtrados[chave] = reg
+        if not filtrados:
+            st.info("Nenhuma coleta de notas para os filtros escolhidos ainda.")
+        else:
+            resumo = []
+            for reg in filtrados.values():
+                rows = (reg.get("dados") or {}).get("rows") or []
+                resumo.append({
+                    "Turma": reg.get("turma_codigo"),
+                    "Disciplina": reg.get("disciplina"),
+                    "Trimestre": f"{reg.get('trimestre')}º",
+                    "Alunos": len(rows),
+                    "Coletado em": (reg.get("coletado_em") or "")[:19].replace("T", " "),
+                })
+            st.caption(f"{len(filtrados)} coleta(s) salva(s) para os filtros atuais.")
+            st.dataframe(pd.DataFrame(resumo), use_container_width=True, hide_index=True)
+            chave_sel = st.selectbox("Ver tabela da coleta", sorted(filtrados.keys()),
+                                     key="est_notas_ver")
+            reg = filtrados[chave_sel]
+            st.caption(
+                f"Turma {reg.get('turma_codigo')} · {reg.get('disciplina')} · "
+                f"{reg.get('trimestre')}º trimestre · coletado em {reg.get('coletado_em')}"
+            )
+            rows = (reg.get("dados") or {}).get("rows") or []
+            if not rows:
+                st.warning("Coleta sem alunos/notas.")
+            else:
+                tabela = []
+                for r in rows:
+                    linha = {"RA": r.get("ra"), "Aluno": r.get("nome")}
+                    for k, v in (r.get("valores") or {}).items():
+                        if k and k.upper() != "ESTUDANTE":
+                            linha[k] = v
+                    tabela.append(linha)
+                df = pd.DataFrame(tabela)
+                st.caption(f"{len(df)} aluno(s). Colunas: {', '.join((reg.get('dados') or {}).get('headers') or [])}")
+                st.dataframe(df, use_container_width=True, hide_index=True)
+
+    with tab_importadas:
+        meta_imp = ds_sys_store.carregar_importacao_meta(wid)
+        data_imp = (meta_imp.get("importado_em") or "")[:19].replace("T", " ")
+        st.info(
+            "⚠️ **Estas NÃO são as notas oficiais do iSeduc.** São cópias importadas do SysAva"
+            + (f" em {data_imp}" if data_imp else "")
+            + ". O portal iSeduc é a fonte oficial; use os dados abaixo para conferir/sugerir lançamento."
+        )
+        locais = nl_mod.carregar_todos(wid)
+        recs = rec_mod.carregar_todos(wid)
+        itens_notas = []
+        for chave, reg in locais.items():
+            if turma_codigo and str(reg.get("turma_codigo")) != turma_codigo:
+                continue
+            if disciplina and str(reg.get("disciplina")) != disciplina:
+                continue
+            if int(reg.get("trimestre") or 0) not in trimestres:
+                continue
+            itens_notas.append((chave, reg))
+        itens_rec = []
+        for chave, reg in recs.items():
+            if turma_codigo and str(reg.get("turma_codigo")) != turma_codigo:
+                continue
+            if disciplina and str(reg.get("disciplina")) != disciplina:
+                continue
+            if int(reg.get("trimestre") or 0) not in trimestres:
+                continue
+            itens_rec.append((chave, reg))
+        st.markdown("**Notas NM importadas (caderno local)**")
+        if not itens_notas:
+            st.caption("Nenhuma nota importada do SysAva para os filtros atuais.")
+        else:
+            resumo_imp = [{
+                "Turma": reg.get("turma_codigo"),
+                "Disciplina": reg.get("disciplina"),
+                "Trimestre": f"{reg.get('trimestre')}º",
+                "Alunos": len(reg.get("rows") or []),
+                "Atualizado em": (reg.get("atualizado_em") or "")[:19].replace("T", " "),
+            } for _, reg in itens_notas]
+            st.caption(f"{len(itens_notas)} tabela(s) importada(s).")
+            st.dataframe(pd.DataFrame(resumo_imp), use_container_width=True, hide_index=True)
+            chaves_n = sorted(k for k, _ in itens_notas)
+            chave_n = st.selectbox("Ver notas importadas", chaves_n, key="est_notas_imp_ver")
+            reg_n = locais[chave_n]
+            tab_n = []
+            for r in reg_n.get("rows") or []:
+                tab_n.append({
+                    "RA": r.get("ra"), "Aluno": r.get("nome"),
+                    **{c: (r.get("valores") or {}).get(c, "") for c in ["NM1", "NM2", "NM3"]},
+                })
+            st.caption(
+                f"Turma {reg_n.get('turma_codigo')} · {reg_n.get('disciplina')} · "
+                f"{reg_n.get('trimestre')}º trimestre · atualizado em {reg_n.get('atualizado_em')}"
+            )
+            st.dataframe(pd.DataFrame(tab_n), use_container_width=True, hide_index=True)
+        st.markdown("**Recuperações (RPT) importadas**")
+        if not itens_rec:
+            st.caption("Nenhuma recuperação (RPT) importada para os filtros atuais.")
+        else:
+            linhas_rec = []
+            for _ch, reg in itens_rec:
+                for r in reg.get("rows") or []:
+                    linhas_rec.append({
+                        "Turma": reg.get("turma_codigo"),
+                        "Disciplina": reg.get("disciplina"),
+                        "Trimestre": f"{reg.get('trimestre')}º",
+                        "RA": r.get("ra"), "Aluno": r.get("nome"),
+                        "RPT": r.get("nota", ""),
+                        "Atualizado em": (reg.get("atualizado_em") or "")[:19].replace("T", " "),
+                    })
+            st.caption(f"{len(linhas_rec)} aluno(s) com RPT importada.")
+            st.dataframe(pd.DataFrame(linhas_rec), use_container_width=True, hide_index=True)
 
 
 def pagina_backup(user: dict):

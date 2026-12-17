@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import re
 import time
+import unicodedata
 from typing import Any, Callable
 
 from core import paths  # noqa: F401
@@ -696,7 +697,7 @@ def _ler_notas_ativa(page, log: LogFn) -> dict[str, Any]:
       out.headers = [...table.querySelectorAll('thead th')].map(th => (th.innerText || '').replace(/\s+/g, ' ').trim());
       const vistos = new Set();
       table.querySelectorAll('tbody tr').forEach(tr => {
-        if (tr.classList.contains('ng-hide') || tr.offsetParent === null) return;
+        if (tr.classList.contains('ng-hide') || tr.getAttribute('aria-hidden') === 'true' || tr.offsetParent === null) return;
         const strong = tr.querySelector('td strong');
         if (!strong) return;
         const clone = strong.cloneNode(true);
@@ -764,7 +765,9 @@ def _aplicar_notas_na_tabela(page, payload: dict[str, dict[str, float]],
     except Exception:
         pass
     try:
-        page.locator("md-tab-content.md-active tbody tr").first.wait_for(state="visible", timeout=45_000)
+        page.locator(
+            "md-tab-content.md-active tbody tr:not(.ng-hide):not([aria-hidden='true'])"
+        ).first.wait_for(state="visible", timeout=45_000)
         _ms(page, 1500)
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(f"Tabela de notas não carregou: {str(exc)[:120]}")
@@ -788,7 +791,13 @@ def _aplicar_notas_na_tabela(page, payload: dict[str, dict[str, float]],
     mapa_ra: dict[str, int] = {}
     for i in range(n_rows):
         try:
-            txt = rows.nth(i).inner_text(timeout=2500)
+            row_i = rows.nth(i)
+            cls = row_i.get_attribute("class") or ""
+            if "ng-hide" in cls or (row_i.get_attribute("aria-hidden") or "").lower() == "true":
+                continue
+            if not row_i.is_visible():
+                continue
+            txt = row_i.inner_text(timeout=2500)
         except Exception:
             continue
         m = re.search(r"C[oó]digo\s+RA\s*:\s*(\d+)", txt, re.I)
@@ -990,6 +999,90 @@ def executar_registro_notas(workspace_id: str, turma_codigo: str, disciplina: st
         }
 
 
+def _num_portal(valor: Any) -> float | None:
+    if valor is None:
+        return None
+    s = str(valor).strip().replace("%", "").replace(",", ".")
+    if not s:
+        return None
+    try:
+        n = float(s)
+    except (TypeError, ValueError):
+        return None
+    return n if n == n and n not in (float("inf"), float("-inf")) else None
+
+
+def _norm_col_portal(nome: Any) -> str:
+    t = unicodedata.normalize("NFD", str(nome or ""))
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^A-Za-z0-9]+", "", t).upper()
+
+
+def media_portal_do_aluno(row: dict[str, Any], trimestre: int) -> float:
+    """Média do aluno na aba RESULTADO DO TRIMESTRE (0 quando não há notas)."""
+    valores = row.get("valores") or {}
+    mapa = {_norm_col_portal(k): v for k, v in valores.items()}
+    tri = int(trimestre)
+    candidatos = [
+        f"{tri}MTF", f"{tri}MT", f"{tri}MF",
+        f"{tri}MEDIAFINAL", f"{tri}MEDIA",
+        "MTF", "MT", "MEDIAFINAL", "MEDIA",
+    ]
+    presente = False
+    for c in candidatos:
+        if c in mapa:
+            presente = True
+            n = _num_portal(mapa[c])
+            if n is not None:
+                return n
+    if presente:
+        return 0.0
+    for k, v in mapa.items():
+        if "RPT" in k:
+            continue
+        if "MEDIA" in k or k.endswith("MT") or k.endswith("MTF"):
+            n = _num_portal(v)
+            if n is not None:
+                return n
+    notas = []
+    for k, v in mapa.items():
+        if "RPT" in k:
+            continue
+        n = _num_portal(v)
+        if n is not None:
+            notas.append(n)
+    return max(notas) if notas else 0.0
+
+
+def filtrar_recuperacao_com_notas(payload: dict[str, dict[str, float]],
+                                  portal_raw: dict[str, Any] | None,
+                                  trimestre: int,
+                                  log: LogFn | None = None) -> tuple[dict[str, dict[str, float]], list[str]]:
+    """Remove do envio alunos cuja média no portal é zero/ausente (não têm notas)."""
+    log = log or _log_none
+    rows = {
+        str(r.get("ra") or "").strip(): r
+        for r in ((portal_raw or {}).get("rows") or [])
+        if isinstance(r, dict)
+    }
+    filtrado: dict[str, dict[str, float]] = {}
+    ignorados: list[str] = []
+    for ra, vals in (payload or {}).items():
+        chave = str(ra).strip()
+        row = rows.get(chave)
+        if row is None:
+            log(f"      RA {ra}: não encontrado no RESULTADO DO TRIMESTRE; recuperação não enviada.")
+            ignorados.append(chave)
+            continue
+        media = media_portal_do_aluno(row, trimestre)
+        if media <= 0.0:
+            log(f"      RA {ra}: média no portal {media:.1f} (sem notas); recuperação não enviada.")
+            ignorados.append(chave)
+            continue
+        filtrado[ra] = vals
+    return filtrado, ignorados
+
+
 def executar_registro_recuperacao(workspace_id: str, turma_codigo: str, disciplina: str,
                                   trimestre: int, *,
                                   notas: dict[str, float] | None = None,
@@ -1016,14 +1109,22 @@ def executar_registro_recuperacao(workspace_id: str, turma_codigo: str, discipli
             )
         payload, avisos = regras.preparar_payload_notas(rows, [coluna])
         payload = {ra: {coluna: vals[coluna]} for ra, vals in payload.items() if coluna in vals}
+        descartados = [ra for ra, vals in payload.items() if vals.get(coluna, 0) < 6.0]
+        for ra in descartados:
+            log(f"  Recuperação {ra} = {payload[ra][coluna]:.1f} descartada (< 6,0; deve repetir).")
+        payload = {ra: vals for ra, vals in payload.items() if vals.get(coluna, 0) >= 6.0}
     else:
         payload, avisos = {}, []
         for ra, bruto in (notas or {}).items():
             if isinstance(bruto, dict):
                 bruto = bruto.get(coluna, bruto.get(coluna.lower(), bruto.get("RPT")))
             n = regras.normalizar_nota(bruto)
-            if n is not None:
-                payload[str(ra)] = {coluna: n}
+            if n is None:
+                continue
+            if n < 6.0:
+                log(f"  Recuperação {ra} = {n:.1f} descartada (< 6,0; deve repetir).")
+                continue
+            payload[str(ra)] = {coluna: n}
     for av in avisos:
         log(f"  Aviso RA {av.get('ra')} {av.get('coluna')}={av.get('valor')}: {av.get('motivo')}")
     rotulo = f"RESULTADO DO {tri}º TRIMESTRE"
@@ -1049,6 +1150,18 @@ def executar_registro_recuperacao(workspace_id: str, turma_codigo: str, discipli
         if not _selecionar_aba_texto_exato(page, pat_aba, log):
             raise RuntimeError(f"Aba '{rotulo}' não encontrada no portal.")
         _ms(page, 1500)
+        portal_raw = _ler_notas_ativa(page, log)
+        payload, ignorados_sem_nota = filtrar_recuperacao_com_notas(payload, portal_raw, tri, log)
+        if not payload:
+            log("    Nenhum aluno com média > 0 no portal; recuperação não enviada.")
+            return {
+                "ok": False,
+                "erro": "nenhum aluno com notas (média > 0) no portal",
+                "total_alunos": 0, "coluna": coluna,
+                "alunos_processados": 0, "celulas_digitadas": 0,
+                "divergentes": {}, "total_divergentes": 0,
+                "avisos": avisos, "ignorados_sem_nota": ignorados_sem_nota,
+            }
         aplic = _aplicar_notas_na_tabela(page, payload, [coluna], log, dry_run=False)
         if aplic.get("celulas_digitadas"):
             _recalcular_medias(page, log)
@@ -1095,5 +1208,5 @@ def executar_registro_recuperacao(workspace_id: str, turma_codigo: str, discipli
             "alunos_processados": aplic.get("alunos_processados", 0),
             "celulas_digitadas": aplic.get("celulas_digitadas", 0),
             "divergentes": divergentes, "total_divergentes": total_div,
-            "avisos": avisos,
+            "avisos": avisos, "ignorados_sem_nota": ignorados_sem_nota,
         }

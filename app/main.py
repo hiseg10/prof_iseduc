@@ -92,10 +92,28 @@ def page_inicio() -> None:
                 st.markdown(f"**{titulo}**")
                 st.caption(desc)
     st.divider()
-    st.caption(
-        f"Horário semanal: {len(horario.get('itens') or [])} combinação(ões) derivada(s). "
-        "Use a navegação na barra lateral para abrir cada página."
-    )
+    st.subheader("🗓️ Grade / horário semanal")
+    itens_horario = horario.get("itens") or []
+    if itens_horario:
+        mapa_turmas = {str(t.get("codigo") or ""): (t.get("nome_portal") or t.get("nome") or t.get("codigo"))
+                       for t in (ws.get("turmas") or [])}
+        linhas_grade = []
+        for it in itens_horario:
+            linhas_grade.append({
+                "Dia": it.get("dia_semana") or "",
+                "Horário": it.get("horario") or "",
+                "Turma": mapa_turmas.get(str(it.get("turma_codigo") or ""), it.get("turma_codigo") or ""),
+                "Disciplina": it.get("disciplina") or "",
+                "Rótulo": it.get("rotulo") or "",
+                "Tipo de carga": it.get("tipo_carga") or "",
+            })
+        st.caption(f"{len(itens_horario)} aula(s)/combinação(ões) na grade. "
+                   "Para editar, use Configurações → Grade semanal.")
+        st.dataframe(pd.DataFrame(linhas_grade), use_container_width=True, hide_index=True)
+    else:
+        st.info("Nenhuma grade/horário semanal configurado ainda. "
+                "Importe a grade do SysAva em Cadastros ou monte em Configurações → Grade semanal.")
+    st.caption("Use a navegação na barra lateral para abrir cada página.")
 
 
 def page_bootloader() -> None:
